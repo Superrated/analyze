@@ -1638,33 +1638,25 @@ const Render = (() => {
   setTab('song');
 })();
 </script>
-<!-- ===================== v4 ADD-ON: clean phrases, real chords, instrument models, strong synth ===================== -->
+<!-- ===================== v5 ADD-ON (replaces v4 + v4.1): refine, phrases, synth, sounds, MIDI, Engine tab ===================== -->
 <style>
-.chips{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
-.chips button{padding:5px 10px;font-size:13px}
-.chips button.on{background:var(--acc);border-color:var(--acc)}
-.chips button.off{opacity:.45}
-#v4-loopbtn.on{background:var(--acc);border-color:var(--acc)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.chips button{padding:5px 10px;font-size:13px}
+.chips button.on,#v5-loopbtn.on{background:var(--acc);border-color:var(--acc)}.chips button.off{opacity:.45}
 .ph3{position:absolute;top:0;bottom:0;width:2px;background:#fff;left:0;pointer-events:none;display:none}
-.pcard{border-top:1px solid #ffffff14;padding:10px 0}
-.pcard .hd{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;margin-bottom:6px}
-.pcard .hd button{padding:4px 9px;font-size:12px}
-.pcard .hd .sp{flex:1}
+.pcard{border-top:1px solid #ffffff14;padding:10px 0}.pcard .hd{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;margin-bottom:6px}
+.pcard .hd button{padding:4px 9px;font-size:12px}.pcard .hd .sp{flex:1}
 .recipe{font-family:ui-monospace,Menlo,monospace;font-size:11px;background:#0c0716;border-radius:8px;padding:8px;margin-top:6px;word-break:break-all}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
-@media(max-width:560px){.two{grid-template-columns:1fr}}
-.sel-row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
-.sel-row label{font-size:11px;color:var(--dim);display:flex;flex-direction:column;gap:2px}
-.sel-row select{padding:5px 8px;font-size:13px}
-.opts4{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--dim)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}@media(max-width:560px){.two{grid-template-columns:1fr}}
+.sel-row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.sel-row label{font-size:11px;color:var(--dim);display:flex;flex-direction:column;gap:2px}
+.sel-row select,.opts4 select{padding:5px 8px;font-size:13px}.opts4{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--dim);align-items:center}
 .conf{font-size:11px;padding:1px 7px;border-radius:8px;background:#3a2560}
 </style>
 <script>
 'use strict';
 (() => {
   const $ = s => document.querySelector(s);
-  const NOTE = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
-  const DRUMK = ['kick','snare','chat','ohat','perc','chank'];
+  const NOTE = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'], DRUMK = ['kick','snare','chat','ohat','perc','chank'];
+  const SHORT = { kick: 'kick', snare: 'snare', chat: 'c-hat', ohat: 'o-hat', perc: 'perc', chank: 'stabs' };
   const PAL = ['#ff4fa3','#4fd1ff','#ffd166','#8aff80','#b18cff','#ff8c42','#42ffd2','#ff5e5e','#e0e0e0','#c3ff4f'];
   const LAYERS = [['chords','chords','#8aff80'],['bass','bass','#4fd1ff'],['lead','lead','#ffd166'],['drums','drums','#ff4fa3']];
   const INST = [['bass','Bass'],['lead','Lead / melody'],['hooks','Hooks'],['chords','Chords'],['drums','Drums']];
@@ -1676,44 +1668,175 @@ const Render = (() => {
     lead: [['auto','auto'],['synthLead','synth lead'],['vocal','vocal (formant)'],['pluck','pluck'],['arp','arp'],['strings','strings'],['brass','brass'],['epiano','Rhodes'],['organ','organ'],['flute','flute']],
     kit: [['auto','analysed'],['808','TR-808'],['909','TR-909'],['live','live disco']] };
   const NAME = {}; for (const k in OPTS) OPTS[k].forEach(([v, n]) => (NAME[v] = n)); NAME.auto = 'analysed';
+  const DASCO_HAS = new Set(['synth', 'electric', 'sub', 'strings', 'pad', 'epiano', 'piano', 'chank', 'synthLead', 'pluck']);
+  const PART = { kick: 'drums', snare: 'drums', chat: 'drums', ohat: 'drums', perc: 'perc', chank: 'guitar', bass: 'bass', lead: 'hook', vocals: 'vocals' };
+  const BANDS = [['kick', 'bp', 40, 130], ['snare', 'bp', 1500, 6000], ['hat', 'hp', 7000], ['perc', 'bp', 180, 600], ['chank', 'bp', 600, 3000]];
+  const BAND_OF = { kick: 'kick', snare: 'snare', chat: 'hat', ohat: 'hat', perc: 'perc', chank: 'chank' };
+  const LCFG = { kick: { min: 6, rise: 5 }, snare: { min: 5, rise: 4 }, chat: { min: 4, rise: 3 }, ohat: { min: 4, rise: 3 }, perc: { min: 7, rise: 5 }, chank: { min: 5, rise: 4 } };
+  const LEV = { strict: { drop: 9, add: 2, frac: 0.3 }, normal: { drop: 12, add: 0, frac: 0.2 }, loose: { drop: 16, add: -2, frac: 0.12 } };
   const DIG = c => !!c && c !== '.' && c !== '-';
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const fmt = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
   const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
-  const med = a => { const s = a.filter(v => v != null && isFinite(v)).sort((x, y) => x - y); return s.length ? s[Math.floor(s.length / 2)] : null; };
-  const rnd = d => v => (v == null || !isFinite(v) ? null : +v.toFixed(d)), r0 = rnd(0), r1 = rnd(1), r2 = rnd(2);
-  const db = v => 20 * Math.log10(v + 1e-12);
-  const nn = m => NOTE[((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1);
+  const nums = a => a.filter(v => typeof v === 'number' && isFinite(v)).sort((x, y) => x - y);
+  const q = (a, p) => { const s = nums(a); return s.length ? s[clamp(Math.round(p * (s.length - 1)), 0, s.length - 1)] : null; }, med = a => q(a, 0.5);
+  const perc = v => Math.round(v * 100) + '%', rnd = d => v => (v == null || !isFinite(v) ? null : +v.toFixed(d)), r0 = rnd(0), r1 = rnd(1), r2 = rnd(2);
+  const db = v => 20 * Math.log10(v + 1e-12), nn = m => NOTE[((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1), mtof = m => 440 * Math.pow(2, (m - 69) / 12);
+  const pause = () => new Promise(res => setTimeout(res, 0)), slug = n => n.toLowerCase().replace(/ \d+$/, '').replace(/[^a-z]+/g, '');
+  const SET = Object.assign({ level: 'normal', feel: true, fx: true, snap: true, voices: { bass: 'auto', chords: 'auto', lead: 'auto', kit: 'auto' } }, JSON.parse(localStorage.getItem('dda-v5') || '{}'));
+  const save = () => { try { localStorage.setItem('dda-v5', JSON.stringify(SET)); } catch (e) {} };
   const V = { r: null, buf: null, L: 8, Lauto: 8, phr: [], sel: 0, inst: 'bass', uniq: {}, items: [], sounds: null, ctx: null, play: null, loop: false, mute: {},
-    dirty: true, sDirty: true, animId: 0, selfClick: false, cok: new Uint8Array(0), notes: { bass: [], lead: [] },
-    voices: { bass: 'auto', chords: 'auto', lead: 'auto', kit: 'auto' }, auto: { bass: 'synth', chords: 'strings', lead: 'synthLead', kit: 'auto' } };
+    dirty: true, sDirty: true, eDirty: true, animId: 0, selfClick: false, cok: new Uint8Array(0), notes: { bass: [], lead: [] }, voices: SET.voices,
+    auto: { bass: 'synth', chords: 'strings', lead: 'synthLead', kit: 'auto' }, token: null, envCache: new WeakMap() };
   const inst = k => (V.voices[k] === 'auto' ? V.auto[k] : V.voices[k]);
+  const vis = t => { const el = $(`.tab[data-tab="${t}"]`); return el && !el.hidden; };
+  const status = t => { const el = $('#v5-status'); if (el) el.textContent = t; };
 
-  /* ---------------- inject UI ---------------- */
-  document.title = 'Disco Dasco · Song Analyzer v4';
-  const h1s = $('h1 span'); if (h1s) h1s.textContent = 'Song Analyzer v4';
+  /* ======================= UI ======================= */
+  document.title = 'Disco Dasco · Song Analyzer v5'; const h1s = $('h1 span'); if (h1s) h1s.textContent = 'Song Analyzer v5';
   const pRes = $('.tab[data-tab="patterns"] .res'), old = document.createElement('div');
   old.id = 'old-patterns'; old.hidden = true; while (pRes.firstChild) old.appendChild(pRes.firstChild); pRes.appendChild(old);
   const fol = $('#opt-follow'); if (fol) fol.checked = false;
+  const chk = (id, on, label) => `<label><input type="checkbox" id="${id}"${on ? ' checked' : ''}> ${label}</label>`;
   pRes.insertAdjacentHTML('beforeend', `
     <section class="card"><h2>Phrase player</h2>
-      <div class="bar-head"><span id="v4-info" class="small dim"></span><span style="flex:1"></span>
-        <div class="seg" id="v4-len"><button data-len="4">4 bars</button><button data-len="8">8 bars</button></div><button data-v4="export">⬇ JSON</button></div>
-      <div class="cv-wrap" style="margin-top:8px"><canvas id="v4-strip"></canvas></div>
-      <div class="bar-head" style="margin-top:10px"><button data-v4="prev">◀</button><b id="v4-title" class="small"></b><button data-v4="next">▶</button></div>
-      <div class="bar-head" style="margin-top:6px"><button data-v4="orig">▶︎ Original</button><button data-v4="synth">▶︎ Synth</button><button data-v4="loop" id="v4-loopbtn">⟳ Loop</button><button data-v4="stop">■ Stop</button></div>
-      <div class="sel-row" id="v4-voices"></div>
-      <div class="chips" id="v4-layers"></div>
-      <div class="cv-wrap"><canvas id="v4-roll"></canvas><div class="ph3" id="ph-main"></div></div>
-      <div class="opts4"><label><input type="checkbox" id="v4-feel" checked> feel</label><label><input type="checkbox" id="v4-pump" checked> sidechain pump</label>
-        <label><input type="checkbox" id="v4-fx" checked> reverb / delay</label><label><input type="checkbox" id="v4-snap" checked> snap to scale</label></div></section>
-    <section class="card"><h2>Patterns per instrument</h2><div class="chips" id="v4-inst"></div><p class="small dim" id="v4-inst-info"></p><div id="v4-list"></div></section>`);
-  $('.tab[data-tab="sound"] .res').insertAdjacentHTML('beforeend', `
-    <section class="card"><h2>Instruments &amp; sounds</h2>
-      <p class="small dim">Measured from detected notes and drum hits in the original mix. “auto” in the phrase player uses these results.</p>
-      <div id="v4-sounds"><p class="dim small">Analyse a song first.</p></div></section>`);
+      <div class="bar-head"><span id="v5-info" class="small dim"></span><span style="flex:1"></span><div class="seg" id="v5-len"><button data-len="4">4 bars</button><button data-len="8">8 bars</button></div></div>
+      <p class="small dim" id="v5-status" style="margin:6px 0"></p>
+      <div class="cv-wrap"><canvas id="v5-strip"></canvas></div>
+      <div class="bar-head" style="margin-top:10px"><button data-v5="prev">◀</button><b id="v5-title" class="small"></b><button data-v5="next">▶</button></div>
+      <div class="bar-head" style="margin-top:6px"><button data-v5="orig">▶︎ Original</button><button data-v5="synth">▶︎ Synth</button><button data-v5="loop" id="v5-loopbtn">⟳ Loop</button><button data-v5="stop">■</button>
+        <span style="flex:1"></span><button data-v5="midi">⬇ MIDI phrase</button><button data-v5="midisong">⬇ MIDI song</button><button data-v5="export">⬇ JSON</button></div>
+      <div class="sel-row" id="v5-voices"></div><div class="chips" id="v5-layers"></div>
+      <div class="cv-wrap"><canvas id="v5-roll"></canvas><div class="ph3" id="ph-main"></div></div>
+      <div class="opts4">drums <select id="v5-level">${['strict', 'normal', 'loose', 'raw'].map(l => `<option value="${l}"${l === SET.level ? ' selected' : ''}>${l === 'raw' ? 'raw (no cleanup)' : l}</option>`).join('')}</select>
+        ${chk('v5-feel', SET.feel, 'feel')}${chk('v5-pump', true, 'pump')}${chk('v5-fx', SET.fx, 'reverb / delay')}${chk('v5-snap', SET.snap, 'snap to scale')}</div></section>
+    <section class="card"><h2>Patterns per instrument</h2><div class="chips" id="v5-inst"></div><p class="small dim" id="v5-inst-info"></p><div id="v5-list"></div></section>`);
+  $('.tab[data-tab="sound"] .res').insertAdjacentHTML('beforeend', `<section class="card"><h2>Instruments &amp; sounds</h2>
+    <p class="small dim">Measured from verified notes and cleaned drum hits in the original mix. “auto” in the phrase player uses these results.</p><div id="v5-sounds"><p class="dim small">Analyse a song first.</p></div></section>`);
+  $('#tabs').insertAdjacentHTML('beforeend', '<button data-tab="engine">Engine</button>');
+  $('main').insertAdjacentHTML('beforeend', '<div class="tab" data-tab="engine" hidden><div id="v5-eng"></div></div>');
 
-  /* ---------------- harmony mask, note cleanup ---------------- */
+  /* ======================= DSP basics ======================= */
+  class FFT {
+    constructor(n) { this.n = n; const h = n >> 1; this.c = new Float64Array(h); this.s = new Float64Array(h);
+      for (let i = 0; i < h; i++) { this.c[i] = Math.cos(2 * Math.PI * i / n); this.s[i] = Math.sin(2 * Math.PI * i / n); }
+      this.rev = new Uint32Array(n); const bits = Math.round(Math.log2(n));
+      for (let i = 0; i < n; i++) { let r = 0, x = i; for (let b = 0; b < bits; b++) { r = (r << 1) | (x & 1); x >>= 1; } this.rev[i] = r; } }
+    transform(re, im) { const n = this.n, C = this.c, S = this.s;
+      for (let i = 0; i < n; i++) { const j = this.rev[i]; if (j > i) { let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; } }
+      for (let size = 2; size <= n; size <<= 1) { const half = size >> 1, step = n / size;
+        for (let i = 0; i < n; i += size) for (let j = 0, k = 0; j < half; j++, k += step) { const a = i + j, b = a + half, tr = re[b] * C[k] + im[b] * S[k], ti = im[b] * C[k] - re[b] * S[k];
+          re[b] = re[a] - tr; im[b] = im[a] - ti; re[a] += tr; im[a] += ti; } } }
+  }
+  const hannArr = n => Float32Array.from({ length: n }, (_, i) => 0.5 - 0.5 * Math.cos(2 * Math.PI * i / n));
+  function coefs(type, sr, lo, hi) {
+    if (type === 'bp') { const f0 = Math.sqrt(lo * hi), bw = Math.log2(hi / lo), w = 2 * Math.PI * f0 / sr, s = Math.sin(w), al = s * Math.sinh(Math.LN2 / 2 * bw * w / s), a0 = 1 + al;
+      return [al / a0, 0, -al / a0, -2 * Math.cos(w) / a0, (1 - al) / a0]; }
+    const w = 2 * Math.PI * lo / sr, c = Math.cos(w), al = Math.sin(w) / (2 * 0.707), a0 = 1 + al;
+    return type === 'lp' ? [(1 - c) / 2 / a0, (1 - c) / a0, (1 - c) / 2 / a0, -2 * c / a0, (1 - al) / a0] : [(1 + c) / 2 / a0, -(1 + c) / a0, (1 + c) / 2 / a0, -2 * c / a0, (1 - al) / a0];
+  }
+  function filt(x, [b0, b1, b2, a1, a2]) { const y = new Float32Array(x.length); let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+    for (let i = 0; i < x.length; i++) { const v = b0 * x[i] + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = x[i]; y2 = y1; y1 = v; y[i] = v; } return y; }
+  const srcOf = buf => ({ L: buf.getChannelData(0), R: buf.numberOfChannels > 1 ? buf.getChannelData(1) : buf.getChannelData(0), sr: buf.sampleRate });
+  function seg(src, t0, t1) { const a = Math.max(0, Math.round(t0 * src.sr)), b = Math.min(src.L.length, Math.round(t1 * src.sr)), o = new Float32Array(Math.max(0, b - a));
+    for (let i = 0; i < o.length; i++) o[i] = 0.5 * (src.L[a + i] + src.R[a + i]); return o; }
+  function powEnv(x, sr, ms) { const env = new Float32Array(x.length), g = Math.exp(-1 / (ms / 1000 * sr)); let v = 0; for (let i = 0; i < x.length; i++) { v = g * v + (1 - g) * x[i] * x[i]; env[i] = v; } return env; }
+
+  /* ======================= REFINE: drums & notes ======================= */
+  async function envelopes(buf, onProg) {
+    const { L, R, sr } = srcOf(buf), n = L.length, DEC = 32, m = Math.floor(n / DEC), g = Math.exp(-1 / (0.003 * sr)), CH = 1 << 20;
+    const B = BANDS.map(([k, type, lo, hi]) => ({ k, c: coefs(type, sr, lo, hi), st: [0, 0, 0, 0], e: 0, out: new Float32Array(m) }));
+    for (let i0 = 0; i0 < n; i0 += CH) { const i1 = Math.min(n, i0 + CH);
+      for (const b of B) { let [x1, x2, y1, y2] = b.st, e = b.e, o = Math.floor(i0 / DEC), c = 0; const [b0, b1, b2, a1, a2] = b.c, out = b.out;
+        for (let i = i0; i < i1; i++) { const x = 0.5 * (L[i] + R[i]), y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = x; y2 = y1; y1 = y; e = g * e + (1 - g) * y * y;
+          if (++c === DEC) { if (o < m) out[o++] = 10 * Math.log10(e + 1e-12); c = 0; } }
+        b.st = [x1, x2, y1, y2]; b.e = e; }
+      onProg(i1 / n); await pause(); }
+    return { rate: sr / DEC, env: Object.fromEntries(B.map(b => [b.k, b.out])) };
+  }
+  function feat(env, rate, t) {
+    const i = Math.round(t * rate), lag = 6, lo = Math.max(lag, i - Math.round(0.035 * rate)), hi = Math.min(env.length - 1, i + Math.round(0.04 * rate));
+    let rise = -Infinity, a = i; for (let j = lo; j <= hi; j++) { const d = env[j] - env[j - lag]; if (d > rise) { rise = d; a = j; } }
+    let pre = Infinity; for (let j = Math.max(0, a - Math.round(0.04 * rate)); j <= a - lag; j++) if (env[j] < pre) pre = env[j];
+    let peak = -Infinity; for (let j = a; j <= Math.min(env.length - 1, a + Math.round(0.03 * rate)); j++) if (env[j] > peak) peak = env[j];
+    if (!isFinite(peak)) return { rise: 0, contrast: 0, at: t }; if (!isFinite(pre)) pre = peak - 20;
+    return { rise, contrast: peak - pre, at: a / rate };
+  }
+  function flatnessFn(buf) {
+    const N = 1024, { L, R, sr } = srcOf(buf), fft = new FFT(N), re = new Float32Array(N), im = new Float32Array(N), w = hannArr(N);
+    const k0 = Math.round(1000 * N / sr), k1 = Math.min(N / 2 - 1, Math.round(8000 * N / sr)), cnt = k1 - k0 + 1;
+    return t => { const a = Math.round(t * sr); if (a < 0 || a + N > L.length) return 0;
+      for (let i = 0; i < N; i++) { re[i] = 0.5 * (L[a + i] + R[a + i]) * w[i]; im[i] = 0; } fft.transform(re, im);
+      let lg = 0, ar = 0; for (let k = k0; k <= k1; k++) { const p = re[k] * re[k] + im[k] * im[k] + 1e-15; lg += Math.log(p); ar += p; } return Math.exp(lg / cnt) / (ar / cnt); };
+  }
+  function cleanDrums(r, buf, E, Lv) {
+    const P = r.patterns.inst, nb = r.bars.length, H = {}, before = {};
+    for (const k of DRUMK) { H[k] = [];
+      P[k].bars.forEach((s, b) => { if (!s) return; const bar = r.bars[b], sd = (bar.end - bar.start) / 16;
+        for (let i = 0; i < 16; i++) if (DIG(s[i])) H[k].push({ b, i, ...feat(E.env[BAND_OF[k]], E.rate, bar.start + i * sd) }); });
+      before[k] = H[k].length; }
+    const flat = flatnessFn(buf); for (const k of ['snare', 'chank']) H[k].forEach(h => (h.flat = flat(h.at)));
+    for (const k of DRUMK) { const arr = H[k], C = LCFG[k]; if (!arr.length) continue;
+      const ref = q(arr.map(h => h.contrast), 0.8), thr = Math.max(C.min + Lv.add, ref - Lv.drop);
+      arr.forEach(h => { h.ref = ref; h.ok = h.contrast >= thr && h.rise >= C.rise + Lv.add / 2; h.vel = clamp(Math.round(9 + (h.contrast - ref) / 2.5), 1, 9); }); }
+    const idx = k => { const m = new Map(); H[k].forEach(h => { if (h.ok) m.set(h.b * 16 + h.i, h); }); return m; }, kickM = idx('kick');
+    const strong = H.snare.filter(h => h.ok && h.contrast >= h.ref - 3).map(h => h.flat), snFlat = strong.length >= 4 ? med(strong) : null;
+    H.snare.forEach(h => { if (!h.ok) return; if (kickM.has(h.b * 16 + h.i) && h.contrast < h.ref - 6) h.ok = false; if (snFlat != null && h.flat < snFlat * 0.5) h.ok = false; });
+    const snM = idx('snare');
+    for (const k of ['chat', 'ohat']) H[k].forEach(h => { if (h.ok && snM.has(h.b * 16 + h.i) && h.contrast < h.ref - 6) h.ok = false; });
+    H.perc.forEach(h => { const key = h.b * 16 + h.i; if (h.ok && (kickM.has(key) || snM.has(key)) && h.contrast < h.ref) h.ok = false; });
+    H.chank.forEach(h => { if (h.ok && snM.has(h.b * 16 + h.i) && snFlat != null && h.flat > snFlat * 0.8) h.ok = false; });
+    const ranges = (r.sections || []).map(s => s.barRange).filter(x => x && x[1] > x[0]); if (!ranges.length) ranges.push([0, nb]);
+    for (const k of DRUMK) for (const [b0, b1] of ranges) {
+      const hs = H[k].filter(h => h.ok && h.b >= b0 && h.b < b1); if (!hs.length) continue;
+      const act = new Set(hs.map(h => h.b)).size, cnt = new Array(16).fill(0); hs.forEach(h => cnt[h.i]++);
+      if (['perc', 'chank', 'ohat'].includes(k) && act < Math.max(2, 0.25 * (b1 - b0))) { hs.forEach(h => { if (h.contrast < h.ref) h.ok = false; }); continue; }
+      hs.forEach(h => { if (cnt[h.i] / act >= Lv.frac) return; const fill = (h.b - b0) % 4 === 3 || h.b === b1 - 1; if (!(fill && h.vel >= 6) && h.vel < 8) h.ok = false; });
+    }
+    for (const k of ['perc', 'chank', 'ohat']) { const bars = new Set(H[k].filter(h => h.ok).map(h => h.b)); if (bars.size < 0.08 * nb) H[k].forEach(h => (h.ok = false)); }
+    const stats = {};
+    for (const k of DRUMK) { const rows = Array.from({ length: nb }, () => new Array(16).fill('.')); let kept = 0;
+      H[k].forEach(h => { if (h.ok) { kept++; rows[h.b][h.i] = String(h.vel); } });
+      P[k].bars = rows.map(a => (a.some(c => c !== '.') ? a.join('') : '')); stats[k] = { before: before[k], kept }; }
+    return stats;
+  }
+  /* octave check (bass) + ghost-note removal (bass & lead) against the original audio */
+  async function verifyNotes(r, buf, kind) {
+    const P = r.patterns.inst[kind], N = kind === 'bass' ? 8192 : 4096, fft = new FFT(N), re = new Float32Array(N), im = new Float32Array(N), { L, R, sr } = srcOf(buf);
+    const mag = f => { const bin = f * N / sr; if (bin >= N / 2 - 2) return 0; let m = 0; for (let k = Math.max(1, Math.floor(bin) - 1); k <= Math.ceil(bin) + 1; k++) { const v = Math.hypot(re[k], im[k]); if (v > m) m = v; } return m; };
+    const score = f => { let s = 0; for (let h = 1; h <= 8; h++) s += mag(h * f) / h; return s; };
+    const all = []; P.notes.forEach((arr, b) => (arr || []).forEach(n => all.push({ b, n })));
+    let c = 0;
+    for (const x of all) {
+      const bar = r.bars[x.b], sd = (bar.end - bar.start) / 16, t = bar.start + x.n[0] * sd, a = Math.round((t + 0.015) * sr), len = Math.min(N, Math.max(Math.round(0.05 * sr), Math.round(x.n[2] * sd * sr)));
+      if (a < 0 || a + len >= L.length) { x.s = 0; continue; }
+      for (let i = 0; i < N; i++) { if (i < len) { const w = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / len); re[i] = 0.5 * (L[a + i] + R[a + i]) * w; } else re[i] = 0; im[i] = 0; }
+      fft.transform(re, im);
+      let best = score(mtof(x.n[1])) * 1.1;
+      if (kind === 'bass') for (const d of [-12, 12]) { const mm = x.n[1] + d; if (mm < 26 || mm > 64) continue; const s = score(mtof(mm)); if (s > best) { best = s; x.m2 = mm; } }
+      x.s = best; if (++c % 60 === 0) await pause();
+    }
+    const ref = med(all.map(x => x.s)) || 0;
+    all.forEach(x => { if (x.m2 != null) x.n[1] = x.m2; x.n.drop = x.s < ref * 0.2 && x.n[2] <= 2; });
+    P.notes = P.notes.map(arr => (arr || []).filter(n => !n.drop));
+    P.bars = P.notes.map(arr => { if (!arr.length) return ''; const s = new Array(16).fill('.');
+      arr.forEach(([st, , l, ch]) => { s[st] = ch || 'x'; for (let j = 1; j < l && st + j < 16; j++) if (s[st + j] === '.') s[st + j] = '-'; }); return s.join(''); });
+    return { fixed: all.filter(x => x.m2 != null).length, dropped: all.filter(x => x.n.drop).length, total: all.length };
+  }
+  async function refine(r, buf) {
+    const P = r.patterns.inst;
+    if (!r._rawDrums) r._rawDrums = Object.fromEntries(DRUMK.map(k => [k, P[k].bars.slice()]));
+    DRUMK.forEach(k => (P[k].bars = r._rawDrums[k].slice())); r._drumRep = null;
+    if (SET.level !== 'raw') { let E = V.envCache.get(buf);
+      if (!E) { E = await envelopes(buf, p => { if (V.r === r) status(`Checking drum hits… ${Math.round(p * 100)}%`); }); V.envCache.set(buf, E); }
+      r._drumRep = cleanDrums(r, buf, E, LEV[SET.level]); }
+    if (!r._noteRep) { if (V.r === r) status('Verifying bass & melody notes…'); r._noteRep = { bass: await verifyNotes(r, buf, 'bass'), lead: await verifyNotes(r, buf, 'lead') }; }
+  }
+  const report = r => { const d = r._drumRep, n = r._noteRep;
+    return (d ? 'Drums kept: ' + DRUMK.filter(k => d[k].before).map(k => `${SHORT[k]} ${Math.round(d[k].kept / d[k].before * 100)}%`).join(' · ') : 'Drums: raw detector')
+      + (n ? ` · bass: ${n.bass.fixed} octave fixes, ${n.bass.dropped} ghost notes removed · lead: ${n.lead.dropped} ghosts removed` : ''); };
+
+  /* ======================= harmony & notes ======================= */
   function chordPcs(lab) { const m = /^([A-G]#?)(.*)$/.exec(lab || ''); if (!m) return null; const root = NOTE.indexOf(m[1]); return (QIV[m[2]] || QIV['']).map(i => (root + i) % 12); }
   function voiceLead(pcs, prev) {
     let best = null, bc = Infinity;
@@ -1728,24 +1851,22 @@ const Render = (() => {
   }
   function chordMask(r) {
     const C = r.viz.chroma, nb = C.n, cv = r.viz.curves, raw = new Uint8Array(nb);
-    for (let i = 0; i < nb; i++) {
-      const pcs = chordPcs(r.chords.beats[i]); if (!pcs) continue;
+    for (let i = 0; i < nb; i++) { const pcs = chordPcs(r.chords.beats[i]); if (!pcs) continue;
       const v = []; let mx = 0, nrm = 0; for (let p = 0; p < 12; p++) { const x = C.data[i * 12 + p] / 255; v.push(x); nrm += x * x; if (x > mx) mx = x; }
       nrm = Math.sqrt(nrm) || 1; let fit = 0; pcs.forEach(p => (fit += v[p])); fit /= nrm * Math.sqrt(pcs.length);
       const strong = v.filter(x => x >= 0.45 * mx).length, f = clamp(Math.round((r.beats[i] || 0) * cv.fps), 0, cv.other.length - 1);
-      raw[i] = cv.other[f] > 0.35 && fit > 0.8 && strong >= 3 && strong <= 7 ? 1 : 0;
-    }
+      raw[i] = cv.other[f] > 0.35 && fit > 0.8 && strong >= 3 && strong <= 7 ? 1 : 0; }
     const ok = new Uint8Array(nb); for (let i = 0; i < nb; i++) ok[i] = (raw[i - 1] || 0) + raw[i] + (raw[i + 1] || 0) >= 2 ? 1 : 0;
     return ok;
   }
   function cleanNotes() {
-    const r = V.r, P = r.patterns.inst, tonic = r.key.tonic, snap = $('#v4-snap').checked;
+    const r = V.r, P = r.patterns.inst, tonic = r.key.tonic, snap = SET.snap;
     const sc = new Set((SCALES[r.key.scale] || SCALES[r.key.mode] || SCALES.minor).map(x => (x + tonic) % 12)), inSc = m => sc.has(((m % 12) + 12) % 12);
     const all = []; P.bass.notes.forEach(b => (b || []).forEach(n => all.push(n[1]))); const M = med(all) || 40;
-    const fix = (m, l, cp) => { if (!snap || inSc(m) || (cp && cp.includes(((m % 12) + 12) % 12)) || l > 2) return m; return inSc(m + 1) ? m + 1 : inSc(m - 1) ? m - 1 : m; };
+    const fix = (m, l, cp) => (!snap || inSc(m) || (cp && cp.includes(((m % 12) + 12) % 12)) || l > 2 ? m : inSc(m + 1) ? m + 1 : inSc(m - 1) ? m - 1 : m);
     V.notes = { bass: [], lead: [] };
     r.bars.forEach((bar, b) => {
-      const cp = q => { const bi = bar.beat + q; return V.cok[bi] ? chordPcs(r.chords.beats[bi]) : null; };
+      const cp = qq => { const bi = bar.beat + qq; return V.cok[bi] ? chordPcs(r.chords.beats[bi]) : null; };
       const bs = (P.bass.notes[b] || []).map(([s, m, l]) => { if (snap) { while (m > M + 14) m -= 12; while (m < M - 14) m += 12; } return { s, m: fix(m, l, cp(s >> 2)), l }; });
       let ls = (P.lead.notes[b] || []).map(([s, m, l]) => ({ s, m, l }));
       if (snap) ls = ls.filter(n => !bs.some(x => x.s === n.s && n.m > x.m && (n.m - x.m) % 12 === 0)).filter(n => !(n.l <= 1 && !inSc(n.m))).map(n => ({ ...n, m: fix(n.m, n.l, cp(n.s >> 2)) }));
@@ -1753,7 +1874,7 @@ const Render = (() => {
     });
   }
 
-  /* ---------------- phrases & clustering ---------------- */
+  /* ======================= phrases ======================= */
   function bdist(a, b, sym) { let d = 0; for (let i = 0; i < 16; i++) { const x = DIG(a && a[i]), y = DIG(b && b[i]); if (x !== y) d++; else if (sym && x && a[i] !== b[i]) d += 0.5; } return d; }
   function detectLen(r) {
     const P = r.patterns.inst, n = r.bars.length; if (n < 24) return 4;
@@ -1768,7 +1889,7 @@ const Render = (() => {
     const r = V.r, P = r.patterns.inst, out = []; let any = false;
     for (let j = 0; j < V.L; j++) { const b = ph.b0 + j; let s;
       if (k === 'drums') { s = DRUMK.map(d => P[d].bars[b] || '.'.repeat(16)).join('|'); if (/[1-9]/.test(s)) any = true; }
-      else if (k === 'chords') { s = [0, 1, 2, 3].map(q => { const bi = r.bars[b].beat + q; return V.cok[bi] ? r.chords.beats[bi] : 'N'; }).join(' '); if (/[A-G]/.test(s)) any = true; }
+      else if (k === 'chords') { s = [0, 1, 2, 3].map(qq => { const bi = r.bars[b].beat + qq; return V.cok[bi] ? r.chords.beats[bi] : 'N'; }).join(' '); if (/[A-G]/.test(s)) any = true; }
       else { s = P[k].bars[b] || ''; if (s) any = true; }
       out.push(s); }
     return any ? out : null;
@@ -1776,9 +1897,9 @@ const Render = (() => {
   function phraseDist(k, a, b) {
     let d = 0, tot = 0;
     for (let j = 0; j < a.length; j++) {
-      if (k === 'chords') { const x = a[j].split(' '), y = b[j].split(' '); x.forEach((c, q) => { tot++; if (c !== y[q]) d++; }); continue; }
+      if (k === 'chords') { const x = a[j].split(' '), y = b[j].split(' '); x.forEach((c, i) => { tot++; if (c !== y[i]) d++; }); continue; }
       const xs = k === 'drums' ? a[j].split('|') : [a[j]], ys = k === 'drums' ? b[j].split('|') : [b[j]];
-      xs.forEach((s, q) => { const t = ys[q]; for (let i = 0; i < 16; i++) { const p = DIG(s && s[i]), o = DIG(t && t[i]); if (p || o) tot++; if (p !== o || (k !== 'drums' && p && s[i] !== t[i])) d++; } });
+      xs.forEach((s, i) => { const t = ys[i]; for (let z = 0; z < 16; z++) { const p = DIG(s && s[z]), o = DIG(t && t[z]); if (p || o) tot++; if (p !== o || (k !== 'drums' && p && s[z] !== t[z])) d++; } });
     }
     return tot ? d / tot : 0;
   }
@@ -1799,16 +1920,20 @@ const Render = (() => {
     V.sel = clamp(V.sel, 0, V.phr.length - 1); if (V.phr[V.sel] && V.phr[V.sel].partial) { const f = V.phr.findIndex(p => !p.partial); if (f >= 0) V.sel = f; }
     V.uniq = {}; for (const k of ['bass', 'lead', 'chords', 'drums']) V.uniq[k] = clusterPhrases(k);
   }
+  const form = k => V.phr.map((p, i) => (p.partial ? null : (V.uniq[k].find(c => c.occ.includes(i)) || {}).id || '-')).filter(Boolean).join(' ');
+  const pair2 = (bars, drums) => { const f = new Map(), first = new Map();
+    for (let b = 0; b + 1 < bars.length; b += 2) if (bars[b] && bars[b + 1]) { const s = bars[b] + bars[b + 1], k = drums ? s.replace(/[1-9]/g, 'x') : s; f.set(k, (f.get(k) || 0) + 1); if (!first.has(k)) first.set(k, s); }
+    let best = null, bc = 0; for (const [k, c] of f) if (c > bc) { bc = c; best = k; } return best ? first.get(best) : null; };
 
-  /* ---------------- roll data: actual + consensus ---------------- */
+  /* ======================= roll data ======================= */
   function rollData(b0, nb) {
     const r = V.r, P = r.patterns.inst, out = { bass: [], lead: [], chords: [], drums: [] }; let prev = null;
     for (let j = 0; j < nb; j++) { const b = b0 + j; if (b >= r.bars.length) break; const base = j * 16;
       for (const k of ['bass', 'lead']) (V.notes[k][b] || []).forEach(n => out[k].push({ s: base + n.s, m: n.m, l: n.l }));
-      for (let q = 0; q < 4; q++) { const bi = r.bars[b].beat + q, lab = V.cok[bi] ? r.chords.beats[bi] : null; if (!lab) continue;
+      for (let qq = 0; qq < 4; qq++) { const bi = r.bars[b].beat + qq, lab = V.cok[bi] ? r.chords.beats[bi] : null; if (!lab) continue;
         const last = out.chords[out.chords.length - 1];
-        if (last && last.lab === lab && last.s + last.l === base + q * 4) { last.l += 4; continue; }
-        const pcs = chordPcs(lab); if (!pcs) continue; const ms = voiceLead(pcs, prev); prev = ms; out.chords.push({ s: base + q * 4, l: 4, lab, ms }); }
+        if (last && last.lab === lab && last.s + last.l === base + qq * 4) { last.l += 4; continue; }
+        const pcs = chordPcs(lab); if (!pcs) continue; const ms = voiceLead(pcs, prev); prev = ms; out.chords.push({ s: base + qq * 4, l: 4, lab, ms }); }
       DRUMK.forEach((d, row) => { const s = P[d].bars[b]; if (s) for (let i = 0; i < 16; i++) if (DIG(s[i])) out.drums.push({ s: base + i, row, v: +s[i] / 9 }); });
     }
     return out;
@@ -1824,12 +1949,12 @@ const Render = (() => {
       for (let s = 0; s < steps; s++) { const hits = maps.map(mp => mp.get(s)).filter(Boolean); if (!hits.length) continue;
         if (k === 'drums') { tot++; agree += Math.max(hits.length, n - hits.length) / n; }
         if (hits.length * 2 >= n) out.drums.push({ s, row, v: med(hits.map(x => x.v)) }); } }
-    if (k === 'chords') { const key = D => D.chords.map(c => c.lab + c.s + ':' + c.l).join(); out.conf = Ds.filter(D => key(D) === key(Ds[0])).length / n; }
+    if (k === 'chords') { const key = D => D.chords.map(cc => cc.lab + cc.s + ':' + cc.l).join(); out.conf = Ds.filter(D => key(D) === key(Ds[0])).length / n; }
     else out.conf = tot ? agree / tot : null;
     return out;
   }
 
-  /* ---------------- drawing ---------------- */
+  /* ======================= drawing ======================= */
   function setup(cv, h) {
     const dpr = Math.min(window.devicePixelRatio || 1, 2), w = cv.clientWidth || (cv.parentElement && cv.parentElement.clientWidth) || 0;
     cv.width = Math.max(1, Math.round(w * dpr)); cv.height = Math.max(1, Math.round(h * dpr)); cv.style.height = h + 'px';
@@ -1845,8 +1970,7 @@ const Render = (() => {
     if (ph - topH > 20 && rangeNotes.length) {
       let lo = Math.min(...rangeNotes.map(n => n.m)) - 2, hi = Math.max(...rangeNotes.map(n => n.m)) + 2;
       if (hi - lo < 14) { const c = (hi + lo) / 2; lo = Math.floor(c - 7); hi = lo + 14; }
-      const rows = hi - lo + 1, nh = (ph - topH) / rows, Y = m => ph - (m - lo + 1) * nh;
-      ctx.font = '9px system-ui';
+      const nh = (ph - topH) / (hi - lo + 1), Y = m => ph - (m - lo + 1) * nh; ctx.font = '9px system-ui';
       for (let m = lo; m <= hi; m++) { const pc = ((m % 12) + 12) % 12;
         if ([1, 3, 6, 8, 10].includes(pc)) { ctx.fillStyle = '#ffffff07'; ctx.fillRect(LW, Y(m), w - LW, nh); }
         if (pc === 0) { ctx.fillStyle = '#ffffff1c'; ctx.fillRect(LW, Y(m) + nh, w - LW, 1); ctx.fillStyle = '#a99bc2'; ctx.fillText(nn(m), 1, Y(m) + nh - 1); } }
@@ -1859,15 +1983,13 @@ const Render = (() => {
       ctx.globalAlpha = 1;
     } else if (!nDr) { ctx.fillStyle = '#a99bc2'; ctx.font = '11px system-ui'; ctx.fillText(lay.chords && !D.chords.length ? 'no chords playing here' : 'nothing detected in these bars', LW + 6, 18); }
     if (topH) { ctx.font = '600 9px system-ui'; ctx.fillStyle = '#8aff80'; D.chords.forEach(c => { if (X(c.s + c.l) - X(c.s) > 22) ctx.fillText(c.lab, X(c.s) + 2, 9); }); }
-    if (nDr) {
-      const COLS = ['#ff4fa3', '#ff8c42', '#8aff80', '#42ffd2', '#b18cff', '#ffd166'], LB = ['K', 'S', 'h', 'H', 'P', 'St'];
+    if (nDr) { const COLS = ['#ff4fa3', '#ff8c42', '#8aff80', '#42ffd2', '#b18cff', '#ffd166'], LB = ['K', 'S', 'h', 'H', 'P', 'St'];
       ctx.font = '8px system-ui'; DRUMK.forEach((d, row) => { ctx.fillStyle = '#a99bc2'; ctx.fillText(LB[row], 2, ph + 4 + row * 9 + 7); });
       D.drums.forEach(x => { ctx.globalAlpha = 0.3 + 0.7 * x.v; ctx.fillStyle = COLS[x.row]; ctx.fillRect(X(x.s) + 0.5, ph + 4 + x.row * 9, Math.max(2, X(x.s + 1) - X(x.s) - 1.5), 7); });
-      ctx.globalAlpha = 1;
-    }
+      ctx.globalAlpha = 1; }
   }
   function drawStrip() {
-    const r = V.r, cv = $('#v4-strip'), rows = ['bass', 'lead', 'chords', 'drums'], TOP = 14, RH = 16, h = TOP + rows.length * RH;
+    const r = V.r, cv = $('#v5-strip'), rows = ['bass', 'lead', 'chords', 'drums'], TOP = 14, RH = 16, h = TOP + rows.length * RH;
     const { ctx, w } = setup(cv, h), G = 34, X = t => G + t / r.duration * (w - G);
     ctx.font = '600 9px system-ui';
     r.sections.forEach(s => { const x0 = X(s.start), x1 = X(s.end); ctx.fillStyle = Render.labelColor(r, s.label); ctx.globalAlpha = 0.8; ctx.fillRect(x0, 0, Math.max(1, x1 - x0 - 1), 11);
@@ -1879,47 +2001,46 @@ const Render = (() => {
         if (c && x1 - x0 > 11) { ctx.fillStyle = '#0c0716'; ctx.font = '700 10px system-ui'; ctx.fillText(c.id, x0 + 3, y + 10); } }); });
     const p = V.phr[V.sel]; if (p) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.strokeRect(X(r.bars[p.b0].start) + 1, TOP - 2, X(r.bars[p.b1 - 1].end) - X(r.bars[p.b0].start) - 2, h - TOP + 1); }
   }
-  $('#v4-strip').addEventListener('click', e => {
-    if (!V.r) return; const rc = e.currentTarget.getBoundingClientRect(), t = (e.clientX - rc.left - 34) / (rc.width - 34) * V.r.duration;
+  $('#v5-strip').addEventListener('click', e => {
+    if (!V.r || !V.phr.length) return; const rc = e.currentTarget.getBoundingClientRect(), t = (e.clientX - rc.left - 34) / (rc.width - 34) * V.r.duration;
     const i = V.phr.findIndex(p => t >= V.r.bars[p.b0].start && t < V.r.bars[p.b1 - 1].end); if (i >= 0) { V.sel = i; renderMain(); }
   });
 
-  /* ---------------- rendering ---------------- */
+  /* ======================= rendering ======================= */
   const mainLay = () => ({ chords: !V.mute.chords, bass: !V.mute.bass, lead: !V.mute.lead, drums: !V.mute.drums });
   const layFor = k => (k === 'bass' ? { bass: 1, chordsBg: 1 } : k === 'lead' ? { lead: 1, chordsBg: 1 } : k === 'chords' ? { chords: 1 } : k === 'drums' ? { drums: 1 } : { lead: 1, bass: 1, chordsBg: 1 });
   function renderVoices() {
-    $('#v4-voices').innerHTML = [['bass', 'Bass'], ['chords', 'Chords'], ['lead', 'Lead'], ['kit', 'Drum kit']].map(([k, n]) => `<label>${n}<select data-voice="${k}">${OPTS[k].map(([v, nm]) =>
+    $('#v5-voices').innerHTML = [['bass', 'Bass'], ['chords', 'Chords'], ['lead', 'Lead'], ['kit', 'Drum kit']].map(([k, n]) => `<label>${n}<select data-voice="${k}">${OPTS[k].map(([v, nm]) =>
       `<option value="${v}"${V.voices[k] === v ? ' selected' : ''}>${v === 'auto' ? 'auto → ' + (k === 'kit' ? (V.sounds ? 'analysed' : '909') : NAME[V.auto[k]]) : nm}</option>`).join('')}</select></label>`).join('');
   }
   function renderMain() {
     const r = V.r; if (!r || !V.phr.length) return;
     const ph = V.phr[V.sel], nb = ph.b1 - ph.b0, sec = r.sections.find(s => s.barRange && ph.b0 >= s.barRange[0] && ph.b0 < s.barRange[1]);
-    const chordShare = V.cok.length ? Math.round(V.cok.reduce((a, b) => a + b, 0) / V.cok.length * 100) : 0;
-    $('#v4-info').textContent = `${Math.round(r.global.bpm)} BPM · ${r.key.name} ${r.key.scale !== r.key.mode ? '(' + r.key.scale + ')' : ''} · ${V.L}-bar phrases${V.L === V.Lauto ? ' (auto)' : ''} · chords in ${chordShare}% of beats`;
-    [...$('#v4-len').children].forEach(b => b.classList.toggle('on', +b.dataset.len === V.L));
-    $('#v4-title').textContent = `Phrase ${V.sel + 1}${ph.partial ? ' (partial)' : ''} · bars ${ph.b0 + 1}–${ph.b1} · ${fmt(r.bars[ph.b0].start)}${sec ? ' · ' + sec.name : ''}`;
-    $('#v4-layers').innerHTML = LAYERS.map(([k, n, c]) => `<button data-layer="${k}" class="${V.mute[k] ? 'off' : ''}" style="${V.mute[k] ? '' : `background:${c};border-color:${c};color:#0c0716`}">${n}</button>`).join('');
-    $('#v4-loopbtn').classList.toggle('on', V.loop);
-    renderVoices(); drawStrip(); drawRoll($('#v4-roll'), rollData(ph.b0, nb), nb, mainLay(), 260);
+    const cs = V.cok.length ? Math.round(V.cok.reduce((a, b) => a + b, 0) / V.cok.length * 100) : 0;
+    $('#v5-info').textContent = `${Math.round(r.global.bpm)} BPM · ${r.key.name}${r.key.scale !== r.key.mode ? ' (' + r.key.scale + ')' : ''} · ${V.L}-bar phrases${V.L === V.Lauto ? ' (auto)' : ''} · chords in ${cs}% of beats`;
+    [...$('#v5-len').children].forEach(b => b.classList.toggle('on', +b.dataset.len === V.L));
+    $('#v5-title').textContent = `Phrase ${V.sel + 1}${ph.partial ? ' (partial)' : ''} · bars ${ph.b0 + 1}–${ph.b1} · ${fmt(r.bars[ph.b0].start)}${sec ? ' · ' + sec.name : ''}`;
+    $('#v5-layers').innerHTML = LAYERS.map(([k, n, c]) => `<button data-layer="${k}" class="${V.mute[k] ? 'off' : ''}" style="${V.mute[k] ? '' : `background:${c};border-color:${c};color:#0c0716`}">${n}</button>`).join('');
+    $('#v5-loopbtn').classList.toggle('on', V.loop);
+    renderVoices(); drawStrip(); drawRoll($('#v5-roll'), rollData(ph.b0, nb), nb, mainLay(), 260);
   }
   function renderList() {
-    const r = V.r, k = V.inst, box = $('#v4-list');
-    $('#v4-inst').innerHTML = INST.map(([id, n]) => `<button data-inst="${id}" class="${V.inst === id ? 'on' : ''}">${n}</button>`).join('');
-    const card = (it, i, badge, title, sub) => `<div class="pcard"><div class="hd">${badge}<b>${title}</b><small class="dim">${sub}</small>${it.D.conf != null ? `<span class="conf">${Math.round(it.D.conf * 100)}% consistent</span>` : ''}<span class="sp"></span>
-      <button data-pp="orig" data-i="${i}">▶︎ orig</button><button data-pp="synth" data-i="${i}">▶︎ synth</button><button data-pp="copy" data-i="${i}">copy</button></div>
+    const r = V.r, k = V.inst, box = $('#v5-list');
+    $('#v5-inst').innerHTML = INST.map(([id, n]) => `<button data-inst="${id}" class="${V.inst === id ? 'on' : ''}">${n}</button>`).join('');
+    const card = (it, i, badge, title, sub) => `<div class="pcard"><div class="hd">${badge}<b>${title}</b><small class="dim">${sub}</small>${it.D.conf != null ? `<span class="conf">${perc(it.D.conf)} consistent</span>` : ''}<span class="sp"></span>
+      <button data-pp="orig" data-i="${i}">▶︎ orig</button><button data-pp="synth" data-i="${i}">▶︎ synth</button><button data-pp="midi" data-i="${i}">MIDI</button><button data-pp="copy" data-i="${i}">copy</button></div>
       <div class="cv-wrap"><canvas id="cv-${k}-${i}"></canvas><div class="ph3" id="ph-${k}-${i}"></div></div></div>`;
     if (k === 'hooks') {
       V.items = r.hooks.filter(h => h.firstBar != null).map(h => ({ D: rollData(h.firstBar, h.bars), nb: h.bars, start: h.start, end: h.end, lay: layFor('hooks'), h }));
-      $('#v4-inst-info').textContent = `${V.items.length} hook${V.items.length === 1 ? '' : 's'} – the most repeated, most melodic bars.`;
+      $('#v5-inst-info').textContent = `${V.items.length} hook${V.items.length === 1 ? '' : 's'} – the most repeated, most melodic bars.`;
       box.innerHTML = V.items.map((it, i) => card(it, i, `<span class="pid" style="background:#ffd166">${i + 1}</span>`, esc(it.h.kind), `${it.nb} bar${it.nb > 1 ? 's' : ''} · ×${it.h.count} · ${esc(it.h.section || '')} · ${fmt(it.start)}`)).join('') || '<p class="dim small">No hooks detected.</p>';
     } else {
-      const U = V.uniq[k], full = V.phr.filter(p => !p.partial).length, used = U.reduce((a, c) => a + c.occ.length, 0);
-      const top = U.slice().sort((a, b) => b.occ.length - a.occ.length).slice(0, 8);
-      $('#v4-inst-info').textContent = U.length ? `${U.length} different ${V.L}-bar pattern${U.length > 1 ? 's' : ''} · plays in ${used} of ${full} phrases · patterns merged from all repeats${k !== 'drums' ? ' · instrument: ' + NAME[inst(k === 'bass' ? 'bass' : k === 'lead' ? 'lead' : 'chords')] : ''}` : '';
+      const U = V.uniq[k], full = V.phr.filter(p => !p.partial).length, used = U.reduce((a, c) => a + c.occ.length, 0), top = U.slice().sort((a, b) => b.occ.length - a.occ.length).slice(0, 8);
+      $('#v5-inst-info').textContent = U.length ? `${U.length} different ${V.L}-bar pattern${U.length > 1 ? 's' : ''} · in ${used} of ${full} phrases · form: ${form(k)}${k !== 'drums' ? ' · instrument: ' + NAME[inst(k === 'chords' ? 'chords' : k)] : ''}` : '';
       V.items = top.map(c => { const b0 = V.phr[c.occ[0]].b0, last = Math.min(r.bars.length - 1, b0 + V.L - 1); return { D: consData(k, c), nb: V.L, start: r.bars[b0].start, end: r.bars[last].end, lay: layFor(k), c }; });
       box.innerHTML = V.items.map((it, i) => card(it, i, `<span class="pid" style="background:${PAL[U.indexOf(it.c) % PAL.length]}">${it.c.id}</span>`, `×${it.c.occ.length}`,
         `at ${it.c.occ.slice(0, 6).map(o => fmt(r.bars[V.phr[o].b0].start)).join(', ')}${it.c.occ.length > 6 ? '…' : ''}`)).join('')
-        || `<p class="dim small">${k === 'chords' ? 'No chord instrument detected – this song is carried by bass, lead and drums.' : 'Not detected in this song.'}</p>`;
+        || `<p class="dim small">${k === 'chords' ? 'No chord instrument detected – bass, lead and drums carry this song.' : 'Not detected in this song.'}</p>`;
     }
     V.items.forEach((it, i) => drawRoll($(`#cv-${k}-${i}`), it.D, it.nb, it.lay, k === 'drums' ? 62 : k === 'chords' ? 110 : k === 'hooks' ? 140 : 120));
   }
@@ -1931,10 +2052,10 @@ const Render = (() => {
     if (k === 'hooks') { out.lead = D.lead.map(n2); out.bass = D.bass.map(n2); } else { out.instrument = inst(k); out.notes = D[k].map(n2); }
     return JSON.stringify(out);
   }
-  const vis = t => { const el = $(`.tab[data-tab="${t}"]`); return el && !el.hidden; };
   function refresh() {
-    if (V.r && vis('patterns') && V.dirty) { renderMain(); renderList(); V.dirty = false; }
+    if (V.r && V.phr.length && vis('patterns') && V.dirty) { renderMain(); renderList(); V.dirty = false; }
     if (V.sounds && vis('sound') && V.sDirty) renderSounds();
+    if (vis('engine') && V.eDirty) renderEngine();
   }
   let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { V.dirty = V.sDirty = true; refresh(); }, 250); });
 
@@ -1945,7 +2066,7 @@ const Render = (() => {
   const irBuf = ctx => { if (!IRB) { const n = Math.round(ctx.sampleRate * 2.4); IRB = ctx.createBuffer(2, n, ctx.sampleRate);
     for (let c = 0; c < 2; c++) { const d = IRB.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3.5) * (i < 300 ? i / 300 : 1); } } return IRB; };
   const clipCurve = () => { if (!CLIP) { CLIP = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; CLIP[i] = Math.tanh(1.6 * x) / Math.tanh(1.6); } } return CLIP; };
-  const mtof = m => 440 * Math.pow(2, (m - 69) / 12), velA = v => 0.3 + 0.7 * v * v;
+  const velA = v => 0.3 + 0.7 * v * v;
   function makeGraph(ctx, bpm) {
     const G = { ctx, beat: 60 / bpm };
     G.out = ctx.createDynamicsCompressor(); G.out.threshold.value = -14; G.out.ratio.value = 3; G.out.attack.value = 0.005; G.out.release.value = 0.15; G.out.connect(ctx.destination);
@@ -1955,18 +2076,16 @@ const Render = (() => {
     G.music = ctx.createGain(); G.music.gain.value = 0.85; G.music.connect(G.duck);
     G.drums = ctx.createGain(); G.drums.gain.value = 0.95; G.drums.connect(G.master);
     G.rev = ctx.createGain(); G.dly = ctx.createGain();
-    if ($('#v4-fx').checked) {
-      const cv = ctx.createConvolver(), rg = ctx.createGain(); cv.buffer = irBuf(ctx); rg.gain.value = 0.45; G.rev.connect(cv); cv.connect(rg); rg.connect(G.duck);
+    if (SET.fx) { const cv = ctx.createConvolver(), rg = ctx.createGain(); cv.buffer = irBuf(ctx); rg.gain.value = 0.45; G.rev.connect(cv); cv.connect(rg); rg.connect(G.duck);
       const d = ctx.createDelay(2), fb = ctx.createGain(), lp = ctx.createBiquadFilter(), dg = ctx.createGain();
       d.delayTime.value = G.beat * 0.75; fb.gain.value = 0.36; lp.type = 'lowpass'; lp.frequency.value = 3500; dg.gain.value = 0.4;
-      G.dly.connect(d); d.connect(lp); lp.connect(fb); fb.connect(d); lp.connect(dg); dg.connect(G.duck);
-    }
+      G.dly.connect(d); d.connect(lp); lp.connect(fb); fb.connect(d); lp.connect(dg); dg.connect(G.duck); }
     const pd = V.r && V.r.sound.pumpDb != null ? V.r.sound.pumpDb + 1 : 4;
-    G.pump = $('#v4-pump').checked ? Math.pow(10, -clamp(pd, 2, 9) / 20) : 1;
+    G.pump = $('#v5-pump').checked ? Math.pow(10, -clamp(pd, 2, 9) / 20) : 1;
     return G;
   }
   function O(G, type, f, t, end, det = 0) { const o = G.ctx.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t); if (det) o.detune.value = det; o.start(t); o.stop(end); return o; }
-  function F(G, type, f, q = 0.7) { const x = G.ctx.createBiquadFilter(); x.type = type; x.frequency.value = f || 1000; x.Q.value = q; return x; }
+  function F(G, type, f, qq = 0.7) { const x = G.ctx.createBiquadFilter(); x.type = type; x.frequency.value = f || 1000; x.Q.value = qq; return x; }
   function ADSR(G, t, a, d, s, r, end, pk) { const g = G.ctx.createGain(), p = g.gain; p.setValueAtTime(0, t); p.linearRampToValueAtTime(pk, t + a);
     p.setTargetAtTime(pk * s, t + a, Math.max(0.005, d / 3)); p.setTargetAtTime(0, Math.max(end, t + a + 0.005), Math.max(0.005, r / 3)); return g; }
   function DEC(G, t, pk, dec) { const g = G.ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(pk, t + 0.001); g.gain.setTargetAtTime(0, t + 0.001, Math.max(0.002, dec / 3)); return g; }
@@ -1977,15 +2096,16 @@ const Render = (() => {
   function fenv(fl, t, lo, hi, dec) { fl.frequency.setValueAtTime(hi, t); fl.frequency.setTargetAtTime(lo, t + 0.002, Math.max(0.005, dec / 3)); }
   function noiseSrc(G, t, dur) { const s = G.ctx.createBufferSource(); s.buffer = noiseBuf(G.ctx); s.start(t, Math.random() * 0.4); s.stop(t + dur); return s; }
   function vib(G, o, t, depth) { const l = G.ctx.createOscillator(), lg = G.ctx.createGain(); l.frequency.value = 5.5; lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(depth, t + 0.35); l.connect(lg); lg.connect(o.detune); l.start(t); l.stop(t + 4); }
-  /* generic subtractive voice */
-  function subv(G, t, m, d, v, c) {
-    const ctx = G.ctx, f = mtof(m), end = t + Math.max(d, c.a + 0.01), stop = end + c.rel * 4 + 0.1, bus = G[c.bus || 'music'];
+  function subv(G, t, m, d, v, c, from) {
+    const ctx = G.ctx, f = mtof(m), end = t + Math.max(d, c.a + 0.01), stop = end + c.rel * 4 + 0.1, bus = G[c.bus || 'music'], gl = from != null && c.glide;
     const fl = F(G, 'lowpass', c.cut, c.q || 0.8), g = ADSR(G, t, c.a, c.dcy, c.sus, c.rel, end, c.lvl * velA(v));
     fenv(fl, t, c.cut, Math.min(15000, c.cut + (c.top - c.cut) * (0.5 + 0.5 * v)), c.fdec);
     let src = fl; if (c.q2) { const f2 = F(G, 'lowpass', c.cut * 1.6, 0.7); fenv(f2, t, c.cut * 1.6, Math.min(16000, c.top * 1.6), c.fdec); fl.connect(f2); src = f2; }
     if (c.drive) { const sh = ctx.createWaveShaper(), pre = ctx.createGain(); sh.curve = clipCurve(); pre.gain.value = 1 + 2 * c.drive; src.connect(pre); pre.connect(sh); src = sh; }
     src.connect(g);
-    c.oscs.forEach(([type, det, gain, oct]) => { const o = O(G, type, f * Math.pow(2, oct || 0), t, stop, det); if (c.vib) vib(G, o, t, c.vib); const gg = ctx.createGain(); gg.gain.value = gain; o.connect(gg); gg.connect(fl); });
+    c.oscs.forEach(([type, det, gain, oct]) => { const k = Math.pow(2, oct || 0), o = O(G, type, (gl ? mtof(from) : f) * k, t, stop, det);
+      if (gl) o.frequency.exponentialRampToValueAtTime(f * k, t + 0.05); if (c.vib) vib(G, o, t, c.vib);
+      const gg = ctx.createGain(); gg.gain.value = gain; o.connect(gg); gg.connect(fl); });
     if (c.click) { const n = noiseSrc(G, t, 0.03), nf = F(G, 'bandpass', c.clickF || 2000, 1), ng = DEC(G, t, c.click * v, 0.015); n.connect(nf); nf.connect(ng); ng.connect(bus); }
     route(G, g, bus, c.rev, c.dly, c.pan);
   }
@@ -1994,11 +2114,11 @@ const Render = (() => {
     [-0.55, 0.55].forEach((p, i) => subv(G, t, m, d, v, { ...c, stereo: 0, pan: p, lvl: c.lvl * 0.7, oscs: c.oscs.map(([ty, de, ga, oc]) => [ty, de + (i ? 6 : -6), ga, oc]) }));
   }
   const BASSM = {
-    synth: { oscs: [['sawtooth', -5, 0.5], ['square', 5, 0.4], ['sine', 0, 0.6]], cut: 380, top: 2600, fdec: 0.14, q: 4, q2: 1, a: 0.003, dcy: 0.25, sus: 0.6, rel: 0.04, lvl: 0.55, drive: 0.6 },
+    synth: { oscs: [['sawtooth', -5, 0.5], ['square', 5, 0.4], ['sine', 0, 0.6]], cut: 380, top: 2600, fdec: 0.14, q: 4, q2: 1, a: 0.003, dcy: 0.25, sus: 0.6, rel: 0.04, lvl: 0.55, drive: 0.6, glide: 1 },
     electric: { oscs: [['triangle', 0, 0.8], ['sawtooth', 0, 0.3]], cut: 420, top: 2200, fdec: 0.07, q: 1.2, a: 0.002, dcy: 0.45, sus: 0.35, rel: 0.05, lvl: 0.75, click: 0.12, clickF: 1800 },
     slap: { oscs: [['triangle', 0, 0.7], ['sawtooth', 0, 0.45]], cut: 600, top: 5500, fdec: 0.05, q: 2, a: 0.001, dcy: 0.3, sus: 0.25, rel: 0.05, lvl: 0.7, click: 0.35, clickF: 3000, drive: 0.5 },
     sub: { oscs: [['sine', 0, 1], ['triangle', 0, 0.25]], cut: 260, top: 400, fdec: 0.1, q: 0.7, a: 0.006, dcy: 0.3, sus: 0.9, rel: 0.06, lvl: 0.8 },
-    acid: { oscs: [['sawtooth', 0, 1]], cut: 260, top: 3200, fdec: 0.11, q: 13, a: 0.002, dcy: 0.2, sus: 0.5, rel: 0.03, lvl: 0.42, drive: 1 } };
+    acid: { oscs: [['sawtooth', 0, 1]], cut: 260, top: 3200, fdec: 0.11, q: 13, a: 0.002, dcy: 0.2, sus: 0.5, rel: 0.03, lvl: 0.42, drive: 1, glide: 1 } };
   const LEADM = {
     synthLead: { oscs: [['sawtooth', -8, 0.5], ['sawtooth', 8, 0.5], ['square', 0, 0.3, -1]], cut: 1800, top: 5000, fdec: 0.25, q: 2, a: 0.01, dcy: 0.4, sus: 0.7, rel: 0.15, lvl: 0.3, vib: 18, dly: 0.25, rev: 0.2, stereo: 1 },
     pluck: { oscs: [['sawtooth', -6, 0.5], ['square', 6, 0.4]], cut: 700, top: 6000, fdec: 0.12, q: 3, a: 0.002, dcy: 0.18, sus: 0, rel: 0.12, lvl: 0.34, dly: 0.35, rev: 0.25, stereo: 1 },
@@ -2006,13 +2126,11 @@ const Render = (() => {
     strings: { oscs: [['sawtooth', -10, 0.5], ['sawtooth', 10, 0.5], ['sawtooth', 0, 0.3]], cut: 2600, top: 3400, fdec: 0.4, q: 0.6, a: 0.14, dcy: 0.5, sus: 0.9, rel: 0.45, lvl: 0.24, vib: 10, rev: 0.45, stereo: 1 },
     brass: { oscs: [['sawtooth', -7, 0.6], ['sawtooth', 7, 0.6]], cut: 700, top: 3800, fdec: 0.18, q: 1.5, a: 0.035, dcy: 0.3, sus: 0.75, rel: 0.1, lvl: 0.32, rev: 0.2, stereo: 1 },
     flute: { oscs: [['sine', 0, 1], ['triangle', 0, 0.25, 1]], cut: 3000, top: 3500, fdec: 0.2, a: 0.05, dcy: 0.3, sus: 0.9, rel: 0.1, lvl: 0.38, vib: 15, rev: 0.3 } };
-  const KEYSM = { strings: { ...LEADM.strings, lvl: 0.12 },
+  const KEYSM = { strings: { ...LEADM.strings, lvl: 0.12 }, brass: { ...LEADM.brass, lvl: 0.15 },
     pad: { oscs: [['sawtooth', -12, 0.4], ['sawtooth', 12, 0.4], ['triangle', 0, 0.4, -1]], cut: 1200, top: 2200, fdec: 0.8, q: 1, a: 0.35, dcy: 0.8, sus: 0.85, rel: 0.7, lvl: 0.11, rev: 0.5, stereo: 1 },
-    brass: { ...LEADM.brass, lvl: 0.15 },
     stabs: { oscs: [['sawtooth', -9, 0.5], ['sawtooth', 9, 0.5]], cut: 900, top: 5000, fdec: 0.09, q: 2, a: 0.002, dcy: 0.12, sus: 0.15, rel: 0.08, lvl: 0.15, rev: 0.3, dly: 0.15, stereo: 1 } };
   function epiano(G, t, m, d, v, lvl = 0.22) {
-    const ctx = G.ctx, f = mtof(m), end = t + Math.max(d, 0.1), stop = end + 1.2;
-    const car = O(G, 'sine', f, t, stop), mod = O(G, 'sine', f, t, stop), mg = ctx.createGain();
+    const ctx = G.ctx, f = mtof(m), end = t + Math.max(d, 0.1), stop = end + 1.2, car = O(G, 'sine', f, t, stop), mod = O(G, 'sine', f, t, stop), mg = ctx.createGain();
     mg.gain.setValueAtTime(f * (1.5 + 2.5 * v), t); mg.gain.setTargetAtTime(f * 0.3, t, 0.25); mod.connect(mg); mg.connect(car.frequency);
     const tine = O(G, 'sine', f * 14, t, t + 0.2), tg = ctx.createGain(); tg.gain.setValueAtTime(f * 3 * v, t); tg.gain.setTargetAtTime(0, t, 0.02); tine.connect(tg); tg.connect(car.frequency);
     const g = ADSR(G, t, 0.002, 1.2, 0.25, 0.3, end, lvl * velA(v)); car.connect(g); let n = g;
@@ -2020,20 +2138,19 @@ const Render = (() => {
     route(G, n, G.music, 0.25);
   }
   function piano(G, t, m, d, v, lvl = 0.2) {
-    const ctx = G.ctx, f = mtof(m), end = t + Math.max(d, 0.15), stop = end + 1.5;
-    const car = O(G, 'sine', f, t, stop), mod = O(G, 'sine', f * 2, t, stop), mg = ctx.createGain(); mg.gain.setValueAtTime(f * (1 + 2 * v), t); mg.gain.setTargetAtTime(f * 0.15, t, 0.4); mod.connect(mg); mg.connect(car.frequency);
+    const ctx = G.ctx, f = mtof(m), end = t + Math.max(d, 0.15), stop = end + 1.5, car = O(G, 'sine', f, t, stop), mod = O(G, 'sine', f * 2, t, stop), mg = ctx.createGain();
+    mg.gain.setValueAtTime(f * (1 + 2 * v), t); mg.gain.setTargetAtTime(f * 0.15, t, 0.4); mod.connect(mg); mg.connect(car.frequency);
     const s2 = O(G, 'triangle', f, t, stop, 4), fl = F(G, 'lowpass', 900, 0.5); fenv(fl, t, 900, 5000 * v + 1500, 0.5); s2.connect(fl);
     const g = ADSR(G, t, 0.002, 1.6, 0.2, 0.25, end, lvl * velA(v)), g2 = ctx.createGain(); g2.gain.value = 0.4; car.connect(g); fl.connect(g2); g2.connect(g); route(G, g, G.music, 0.2);
   }
   function organ(G, t, m, d, v, lvl = 0.1) {
     const ctx = G.ctx, f = mtof(m), end = t + d, stop = end + 0.2, g = ADSR(G, t, 0.006, 0.1, 1, 0.05, end, lvl);
     [[0.5, 0.5], [1, 1], [2, 0.7], [3, 0.45], [4, 0.3]].forEach(([r, a], i) => { const o = O(G, 'sine', f * r, t, stop, i % 2 ? 4 : -4), gg = ctx.createGain(); gg.gain.value = a; vib(G, o, t, 8); o.connect(gg); gg.connect(g); });
-    const n = noiseSrc(G, t, 0.01), cf = F(G, 'bandpass', 2500, 2), cg = DEC(G, t, 0.05, 0.006); n.connect(cf); cf.connect(cg); cg.connect(G.music);
-    route(G, g, G.music, 0.15);
+    const n = noiseSrc(G, t, 0.01), cf = F(G, 'bandpass', 2500, 2), cg = DEC(G, t, 0.05, 0.006); n.connect(cf); cf.connect(cg); cg.connect(G.music); route(G, g, G.music, 0.15);
   }
   function vocal(G, t, m, d, v, lvl = 0.3) {
     const ctx = G.ctx, f = mtof(m), end = t + d, stop = end + 0.3, g = ADSR(G, t, 0.04, 0.3, 0.85, 0.12, end, lvl * velA(v)), o = O(G, 'sawtooth', f, t, stop); vib(G, o, t, 25);
-    [[800, 8, 1], [1150, 10, 0.55], [2900, 12, 0.25]].forEach(([ff, q, a]) => { const bp = F(G, 'bandpass', ff, q), gg = ctx.createGain(); gg.gain.value = a * 3; o.connect(bp); bp.connect(gg); gg.connect(g); });
+    [[800, 8, 1], [1150, 10, 0.55], [2900, 12, 0.25]].forEach(([ff, qq, a]) => { const bp = F(G, 'bandpass', ff, qq), gg = ctx.createGain(); gg.gain.value = a * 3; o.connect(bp); bp.connect(gg); gg.connect(g); });
     route(G, g, G.music, 0.3, 0.15);
   }
   function chank(G, t, ms, v) {
@@ -2042,7 +2159,6 @@ const Render = (() => {
     const n = noiseSrc(G, t, 0.04), hf = F(G, 'bandpass', 3000, 0.8), ng = DEC(G, t, 0.14 * v, 0.02); n.connect(hf); hf.connect(ng); route(G, ng, G.music, 0, 0, 0.2);
   }
   const FN = { epiano, piano, organ, vocal };
-  /* drums */
   const KITS = {
     '808': { kick: { startHz: 110, endHz: 48, sweepMs: 40, decayMs: 650, clickDb: -34, drive: 0.3 }, snare: { type: 'clap', toneHz: 190, noise: 0.8, decayMs: 260 }, hats: { brightHz: 8500, closedMs: 45, openMs: 320, metal: 1 } },
     '909': { kick: { startHz: 260, endHz: 52, sweepMs: 32, decayMs: 320, clickDb: -12, drive: 0.7 }, snare: { type: 'snare', toneHz: 200, noise: 0.75, decayMs: 230 }, hats: { brightHz: 10000, closedMs: 40, openMs: 280, metal: 1 } },
@@ -2076,17 +2192,14 @@ const Render = (() => {
   }
   function bassCfg() {
     const M = inst('bass'), base = { ...(BASSM[M] || BASSM.synth) }, A = V.sounds && V.sounds.bass;
-    if (V.voices.bass === 'auto' && A && M !== 'sub' && M !== 'acid') {
-      if (A.cutoffHz) base.cut = clamp(A.cutoffHz, 250, 2000); base.top = base.cut * (1.5 + clamp((A.pluckDb || 0) / 4, 0, 4));
+    if (V.voices.bass === 'auto' && A && M !== 'sub' && M !== 'acid') { if (A.cutoffHz) base.cut = clamp(A.cutoffHz, 250, 2000); base.top = base.cut * (1.5 + clamp((A.pluckDb || 0) / 4, 0, 4));
       if (A.decayMs) { base.dcy = clamp(A.decayMs / 1000, 0.08, 1.2); base.sus = clamp(A.sustain != null ? A.sustain : 0.4, 0.15, 0.9); } else base.sus = 0.85; }
     return base;
   }
   function leadCfg() {
     const M = inst('lead'), base = { ...(LEADM[M] || LEADM.synthLead) }, A = V.sounds && V.sounds.lead;
-    if (V.voices.lead === 'auto' && A && LEADM[M] && M !== 'strings' && M !== 'flute') {
-      if (A.cutoffHz) base.cut = clamp(A.cutoffHz, 600, 8000);
-      if (A.decayMs) { base.dcy = clamp(A.decayMs / 1000, 0.08, 1.5); base.sus = clamp(A.sustain != null ? A.sustain : 0.5, 0, 0.95); }
-      if (A.width > 0.2) base.stereo = 1; }
+    if (V.voices.lead === 'auto' && A && LEADM[M] && M !== 'strings' && M !== 'flute') { if (A.cutoffHz) base.cut = clamp(A.cutoffHz, 600, 8000);
+      if (A.decayMs) { base.dcy = clamp(A.decayMs / 1000, 0.08, 1.5); base.sus = clamp(A.sustain != null ? A.sustain : 0.5, 0, 0.95); } if (A.width > 0.2) base.stereo = 1; }
     return base;
   }
   function recipes() {
@@ -2097,7 +2210,7 @@ const Render = (() => {
   function playEv(G, e, t, R) {
     const v = e.v != null ? e.v : 0.8;
     switch (e.k) {
-      case 'bass': return subv(G, t, e.m, e.d, v, R.bass);
+      case 'bass': return subv(G, t, e.m, e.d, v, R.bass, e.from);
       case 'lead': { const L = inst('lead'); return FN[L] ? FN[L](G, t, e.m, e.d, v, L === 'organ' ? 0.14 : 0.3) : subvS(G, t, e.m, e.d, v, R.lead); }
       case 'chord': { const C = inst('chords'); if (C === 'chank') return chank(G, t, e.ms, v);
         return e.ms.forEach((m, i) => { const tt = t + (C === 'piano' || C === 'epiano' ? i * 0.008 : 0);
@@ -2111,17 +2224,14 @@ const Render = (() => {
     }
   }
   function eventsFrom(D, nb, lay) {
-    const r = V.r, sd = 60 / r.global.bpm / 4, F = r.feel.parts, feel = $('#v4-feel').checked, ev = [];
-    const fo = (k, s) => (feel && F[k] && F[k].byPosMs && F[k].byPosMs[s % 4] != null ? clamp(F[k].byPosMs[s % 4], -40, 40) / 1000 : 0);
-    const CI = inst('chords'), rhythmic = ['chank', 'stabs', 'brass'].includes(CI) && D.drums.some(x => x.row === 5);
-    const chordAt = s => D.chords.find(c => s >= c.s && s < c.s + c.l);
-    if (lay.bass) D.bass.forEach(n => ev.push({ t: n.s * sd, k: 'bass', m: n.m, d: n.l * sd * 0.95, v: 0.85 }));
+    const r = V.r, sd = 60 / r.global.bpm / 4, Fp = r.feel.parts, ev = [];
+    const fo = (k, s) => (SET.feel && Fp[k] && Fp[k].byPosMs && Fp[k].byPosMs[s % 4] != null ? clamp(Fp[k].byPosMs[s % 4], -40, 40) / 1000 : 0);
+    const CI = inst('chords'), rhythmic = ['chank', 'stabs', 'brass'].includes(CI) && D.drums.some(x => x.row === 5), chordAt = s => D.chords.find(c => s >= c.s && s < c.s + c.l);
+    if (lay.bass) { let pv = null; D.bass.slice().sort((a, b) => a.s - b.s).forEach(n => { ev.push({ t: n.s * sd, k: 'bass', m: n.m, d: n.l * sd * 0.95, v: 0.85, from: pv && n.s <= pv.s + pv.l && pv.m !== n.m ? pv.m : null }); pv = n; }); }
     if (lay.lead) D.lead.forEach(n => ev.push({ t: n.s * sd, k: 'lead', m: n.m, d: n.l * sd * 0.95, v: 0.8 }));
     if (lay.chords && !rhythmic) D.chords.forEach(c => ev.push({ t: c.s * sd, k: 'chord', ms: c.ms, d: c.l * sd * 0.97, v: 0.75 }));
     D.drums.forEach(x => { const k = DRUMK[x.row], t = x.s * sd + fo(k, x.s);
-      if (k === 'chank') { const c = chordAt(x.s);
-        if (rhythmic && lay.chords) { if (c) ev.push({ t, k: 'chord', ms: c.ms, d: sd * 0.9, v: x.v }); }
-        else if (lay.drums) ev.push({ t, k: 'chank', ms: c ? c.ms : null, v: x.v }); return; }
+      if (k === 'chank') { const c = chordAt(x.s); if (rhythmic && lay.chords) { if (c) ev.push({ t, k: 'chord', ms: c.ms, d: sd * 0.9, v: x.v }); } else if (lay.drums) ev.push({ t, k: 'chank', ms: c ? c.ms : null, v: x.v }); return; }
       if (lay.drums) ev.push({ t, k, v: x.v, hi: x.s % 4 >= 2 }); });
     return { ev: ev.sort((a, b) => a.t - b.t), len: nb * 16 * sd };
   }
@@ -2136,8 +2246,7 @@ const Render = (() => {
   }
   function anim() {
     const id = ++V.animId;
-    const step = () => { const p = V.play; if (!p || id !== V.animId) return;
-      const el = p.ph && document.getElementById(p.ph);
+    const step = () => { const p = V.play; if (!p || id !== V.animId) return; const el = p.ph && document.getElementById(p.ph);
       if (el) { let x = (actx().currentTime - p.T0) / p.len; if (p.loop) x = ((x % 1) + 1) % 1;
         if (x >= 0 && x <= 1) { el.style.display = 'block'; el.style.left = `calc(${LW}px + (100% - ${LW}px) * ${x.toFixed(4)})`; } }
       requestAnimationFrame(step); };
@@ -2147,13 +2256,12 @@ const Render = (() => {
     stopAll(); pauseApp(); const ctx = actx(); if (ctx.resume) ctx.resume();
     const G = makeGraph(ctx, V.r ? V.r.global.bpm : 120), R = recipes(), T0 = ctx.currentTime + 0.12; let it = 0;
     const sched = () => { const base = T0 + it * len; for (const e of ev) { try { playEv(G, e, base + Math.max(0, e.t), R); } catch (er) { console.warn(er); } } it++; };
-    sched();
-    const p = { G, T0, len, loop, ph: phId };
+    sched(); const p = { G, T0, len, loop, ph: phId };
     p.timer = setInterval(() => { if (V.play !== p) return clearInterval(p.timer); const now = ctx.currentTime;
       if (!loop) { if (now > T0 + len + 1.2) stopAll(); } else if (now > T0 + it * len - 0.6) sched(); }, 100);
     V.play = p; anim();
   }
-  function playSynth(D, nb, lay, phId) { const { ev, len } = eventsFrom(D, nb, lay); playEvents(ev, len, V.loop, phId); }
+  const playSynth = (D, nb, lay, phId) => { const { ev, len } = eventsFrom(D, nb, lay); playEvents(ev, len, V.loop, phId); };
   function playOrig(start, end, phId) {
     if (!V.buf) return; stopAll(); pauseApp(); const ctx = actx(); if (ctx.resume) ctx.resume();
     const src = ctx.createBufferSource(); src.buffer = V.buf; src.connect(ctx.destination); const T0 = ctx.currentTime + 0.05;
@@ -2166,8 +2274,8 @@ const Render = (() => {
     if (k === 'bass') for (let s = 0; s < 32; s += 2) ev.push({ t: s * sd, k: 'bass', m: 36 + t0 + ((s / 2) % 2 ? 12 : 0) + (s >= 16 ? 5 : 0), d: sd * 1.6, v: (s / 2) % 2 ? 0.7 : 0.95 });
     else if (k === 'lead') [0, 4, 7, 12, 7, 4, 0, -5].forEach((iv, i) => ev.push({ t: i * 2 * sd, k: 'lead', m: 60 + t0 + (minor && iv === 4 ? 3 : iv), d: sd * 1.8, v: 0.8 }));
     else if (k === 'chords') {
-      const D = r && V.phr.length ? rollData(V.phr[V.sel].b0, 2) : null, third = minor ? 3 : 4;
-      const cs = D && D.chords.length ? D.chords : [{ s: 0, l: 16, ms: voiceLead([t0, (t0 + third) % 12, (t0 + 7) % 12]) }, { s: 16, l: 16, ms: voiceLead([(t0 + 5) % 12, (t0 + 5 + third) % 12, t0]) }];
+      const D = r && V.phr.length ? rollData(V.phr[V.sel].b0, 2) : null, th = minor ? 3 : 4;
+      const cs = D && D.chords.length ? D.chords : [{ s: 0, l: 16, ms: voiceLead([t0, (t0 + th) % 12, (t0 + 7) % 12]) }, { s: 16, l: 16, ms: voiceLead([(t0 + 5) % 12, (t0 + 5 + th) % 12, t0]) }];
       if (['chank', 'stabs', 'brass'].includes(inst('chords'))) cs.forEach(c => { for (let s = c.s + 2; s < c.s + c.l; s += 4) ev.push({ t: s * sd, k: 'chord', ms: c.ms, d: sd * 0.9, v: 0.8 }); });
       else cs.forEach(c => ev.push({ t: c.s * sd, k: 'chord', ms: c.ms, d: c.l * sd * 0.95, v: 0.75 }));
     }
@@ -2178,27 +2286,8 @@ const Render = (() => {
   }
 
   /* ======================= SOUND ANALYSIS ======================= */
-  class FFT {
-    constructor(n) { this.n = n; const h = n >> 1; this.c = new Float64Array(h); this.s = new Float64Array(h);
-      for (let i = 0; i < h; i++) { this.c[i] = Math.cos(2 * Math.PI * i / n); this.s[i] = Math.sin(2 * Math.PI * i / n); }
-      this.rev = new Uint32Array(n); const bits = Math.round(Math.log2(n));
-      for (let i = 0; i < n; i++) { let r = 0, x = i; for (let b = 0; b < bits; b++) { r = (r << 1) | (x & 1); x >>= 1; } this.rev[i] = r; } }
-    transform(re, im) { const n = this.n, C = this.c, S = this.s;
-      for (let i = 0; i < n; i++) { const j = this.rev[i]; if (j > i) { let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; } }
-      for (let size = 2; size <= n; size <<= 1) { const half = size >> 1, step = n / size;
-        for (let i = 0; i < n; i += size) for (let j = 0, k = 0; j < half; j++, k += step) { const a = i + j, b = a + half, tr = re[b] * C[k] + im[b] * S[k], ti = im[b] * C[k] - re[b] * S[k];
-          re[b] = re[a] - tr; im[b] = im[a] - ti; re[a] += tr; im[a] += ti; } } }
-  }
-  const hannArr = n => Float32Array.from({ length: n }, (_, i) => 0.5 - 0.5 * Math.cos(2 * Math.PI * i / n));
-  function biquad(type, f, sr) { const w = 2 * Math.PI * f / sr, c = Math.cos(w), al = Math.sin(w) / (2 * 0.707), a0 = 1 + al;
-    return type === 'lp' ? [(1 - c) / 2 / a0, (1 - c) / a0, (1 - c) / 2 / a0, -2 * c / a0, (1 - al) / a0] : [(1 + c) / 2 / a0, -(1 + c) / a0, (1 + c) / 2 / a0, -2 * c / a0, (1 - al) / a0]; }
-  function filt(x, [b0, b1, b2, a1, a2]) { const y = new Float32Array(x.length); let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
-    for (let i = 0; i < x.length; i++) { const v = b0 * x[i] + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = x[i]; y2 = y1; y1 = v; y[i] = v; } return y; }
-  function seg(src, t0, t1) { const a = Math.max(0, Math.round(t0 * src.sr)), b = Math.min(src.L.length, Math.round(t1 * src.sr)), o = new Float32Array(Math.max(0, b - a));
-    for (let i = 0; i < o.length; i++) o[i] = 0.5 * (src.L[a + i] + src.R[a + i]); return o; }
-  function powEnv(x, sr, ms) { const env = new Float32Array(x.length), g = Math.exp(-1 / (ms / 1000 * sr)); let q = 0; for (let i = 0; i < x.length; i++) { q = g * q + (1 - g) * x[i] * x[i]; env[i] = q; } return env; }
-  function drumTimes(lane, excl, max = 50) {
-    const r = V.r, P = r.patterns.inst, out = [];
+  function drumTimes(r, lane, excl, max = 50) {
+    const P = r.patterns.inst, out = [];
     r.bars.forEach((bar, b) => { const s = P[lane].bars[b]; if (!s) return; const sd = (bar.end - bar.start) / 16;
       for (let i = 0; i < 16; i++) if (DIG(s[i]) && +s[i] >= 6 && !excl.some(e => DIG((P[e].bars[b] || '')[i]))) out.push(bar.start + i * sd); });
     if (out.length <= max) return out; const st = out.length / max; return Array.from({ length: max }, (_, i) => out[Math.floor(i * st)]);
@@ -2209,7 +2298,7 @@ const Render = (() => {
     const notes = all.filter(n => n.dur >= 0.1).sort((a, b) => b.dur - a.dur).slice(0, 90); if (notes.length < 6) return null;
     const Hs = [], wid = [], atk = [], dec = [], sus = [], pl = [], curves = [], f0s = [];
     for (const n of notes) {
-      const f0 = 440 * Math.pow(2, (n.midi - 69) / 12), s0 = Math.round((n.time + 0.02) * sr), len = Math.min(N, Math.max(Math.round(0.06 * sr), Math.round((n.dur - 0.02) * sr)));
+      const f0 = mtof(n.midi), s0 = Math.round((n.time + 0.02) * sr), len = Math.min(N, Math.max(Math.round(0.06 * sr), Math.round((n.dur - 0.02) * sr)));
       if (s0 < 0 || s0 + len >= src.L.length) continue;
       for (let i = 0; i < N; i++) { if (i < len) { const w = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / len); re[i] = src.L[s0 + i] * w; im[i] = src.R[s0 + i] * w; } else { re[i] = 0; im[i] = 0; } }
       f1.transform(re, im);
@@ -2255,9 +2344,9 @@ const Render = (() => {
     return { n: Hs.length, wave, evenOdd: r2(ratio), slopeDbOct: r1(slope), harm, cutoffHz: cut ? Math.round(cut * f0m) : null, f0med: Math.round(f0m),
       attackMs: r0(med(atk)), decayMs: decs.length >= dec.length * 0.4 ? r0(med(decs)) : null, sustain: r2(med(sus)), pluckDb: r1(med(pl)) || 0, width: r2(med(wid)), curve, dt };
   }
-  function analyzeKick(src) {
-    const T = drumTimes('kick', ['snare']); if (T.length < 4) return null;
-    const sr = src.sr, LP = biquad('lp', 220, sr), HP = biquad('hp', 3000, sr), s = [], e = [], sw = [], d = [], c = [];
+  function analyzeKick(r, src) {
+    const T = drumTimes(r, 'kick', ['snare']); if (T.length < 4) return null;
+    const sr = src.sr, LP = coefs('lp', sr, 220), HP = coefs('hp', sr, 3000), s = [], e = [], sw = [], d = [], c = [];
     for (const t of T) {
       const x = seg(src, t - 0.04, t + 0.6); if (x.length < 0.3 * sr) continue;
       const lp = filt(x, LP), hp = filt(x, HP), env = powEnv(lp, sr, 1);
@@ -2266,16 +2355,16 @@ const Render = (() => {
       const zc = []; for (let i = on + 1; i < lp.length; i++) if (lp[i - 1] < 0 && lp[i] >= 0) zc.push(i - lp[i] / (lp[i] - lp[i - 1]));
       const fr = []; for (let i = 1; i < zc.length; i++) fr.push({ t: (zc[i] + zc[i - 1]) / 2 / sr - on / sr, f: sr / (zc[i] - zc[i - 1]) });
       const sF = med(fr.filter(p => p.t < 0.02).map(p => p.f)), eF = med(fr.filter(p => p.t > 0.06 && p.t < 0.2).map(p => p.f));
-      if (sF && eF && sF < 400 && eF < 200) { s.push(sF); e.push(eF); const p = fr.find(p => p.f < eF * 1.15); if (p) sw.push(p.t * 1000); }
+      if (sF && eF && sF < 400 && eF < 200) { s.push(sF); e.push(eF); const p = fr.find(pp => pp.f < eF * 1.15); if (p) sw.push(p.t * 1000); }
       let j = pi; while (j < env.length && env[j] > pk * 0.01) j++; if (j < env.length) d.push((j - on) / sr * 1000);
       let ch = 0, cl = 0; for (let i = on; i < Math.min(hp.length, on + 0.015 * sr); i++) ch += hp[i] * hp[i]; for (let i = on; i < Math.min(lp.length, on + 0.05 * sr); i++) cl += lp[i] * lp[i];
       c.push(10 * Math.log10((ch + 1e-12) / (cl + 1e-12)));
     }
     return { hits: T.length, startHz: r0(med(s)), endHz: r0(med(e)), sweepMs: r0(med(sw)), decayMs: r0(med(d)), clickDb: r1(med(c)) };
   }
-  function analyzeSnare(src) {
-    const T = drumTimes('snare', ['kick']); if (T.length < 4) return null;
-    const sr = src.sr, HP = biquad('hp', 800, sr), N = 2048, fft = new FFT(N), re = new Float32Array(N), im = new Float32Array(N), w = hannArr(N), cnt = [], dec = [], tone = [], noise = [];
+  function analyzeSnare(r, src) {
+    const T = drumTimes(r, 'snare', ['kick']); if (T.length < 4) return null;
+    const sr = src.sr, HP = coefs('hp', sr, 800), N = 2048, fft = new FFT(N), re = new Float32Array(N), im = new Float32Array(N), w = hannArr(N), cnt = [], dec = [], tone = [], noise = [];
     for (const t of T) {
       const x = seg(src, t - 0.04, t + 0.45); if (x.length < 0.3 * sr) continue;
       const env = powEnv(filt(x, HP), sr, 2);
@@ -2285,8 +2374,7 @@ const Render = (() => {
       for (let i = on; i < end; i += st) { const v = env[i];
         if (rising) { if (v > curMax) curMax = v; else if (v < curMax / 2.5 && curMax > pk * 0.15) { n++; rising = false; valley = v; } }
         else { if (v < valley) valley = v; else if (v > valley * 2.5) { rising = true; curMax = v; } } }
-      if (rising && curMax > pk * 0.15) n++;
-      cnt.push(n);
+      if (rising && curMax > pk * 0.15) n++; cnt.push(n);
       let j = pi; while (j < env.length && env[j] > pk * 0.01) j++; if (j < env.length) dec.push((j - on) / sr * 1000);
       for (let i = 0; i < N; i++) { re[i] = (on + i < x.length ? x[on + i] : 0) * w[i]; im[i] = 0; } fft.transform(re, im);
       let tot = 0, hiE = 0, pb = 0, pv = 0;
@@ -2296,8 +2384,8 @@ const Render = (() => {
     const c = med(cnt);
     return { hits: T.length, type: c >= 3 ? 'clap' : 'snare', bursts: c, decayMs: r0(med(dec)), toneHz: r0(med(tone)), noise: r2(med(noise)) };
   }
-  function analyzeHats(src) {
-    let T = drumTimes('chat', ['kick', 'snare']); if (T.length < 4) T = drumTimes('ohat', ['kick', 'snare']); if (T.length < 4) return null;
+  function analyzeHats(r, src) {
+    let T = drumTimes(r, 'chat', ['kick', 'snare']); if (T.length < 4) T = drumTimes(r, 'ohat', ['kick', 'snare']); if (T.length < 4) return null;
     const sr = src.sr, N = 2048, fft = new FFT(N), re = new Float32Array(N), im = new Float32Array(N), w = hannArr(N), cen = [];
     for (const t of T) { const x = seg(src, t - 0.015, t + 0.04);
       for (let i = 0; i < N; i++) { re[i] = (i < x.length ? x[i] : 0) * w[i]; im[i] = 0; } fft.transform(re, im);
@@ -2311,14 +2399,13 @@ const Render = (() => {
     for (let i = 1; i < ns.length; i++) { const a = ns[i - 1], b = ns[i], ioi = b.time - a.time; if (ioi > 1.5) continue; c++;
       if (b.time - (a.time + a.dur) < 0.03) leg++; if (Math.abs(b.midi - a.midi) === 12) oc++;
       if (ioi < 4 * sd) { rc++; if ([1, 2].some(k => Math.abs(ioi - k * sd) < 0.18 * sd) && a.dur <= ioi * 1.15) reg++; } }
-    const voc = ns.filter(n => cv.vocals[clamp(Math.round(n.time * cv.fps), 0, cv.vocals.length - 1)] > 0.5).length / ns.length;
-    const ms = ns.map(n => n.midi);
+    const voc = ns.filter(n => cv.vocals[clamp(Math.round(n.time * cv.fps), 0, cv.vocals.length - 1)] > 0.5).length / ns.length, ms = ns.map(n => n.midi);
     return { legato: c ? leg / c : 0, octave: c ? oc / c : 0, arp: rc > 8 ? reg / rc : 0, vocal: voc, range: nn(Math.min(...ms)) + '–' + nn(Math.max(...ms)) };
   }
   function classifyBass(A) {
-    if (!A) return 'synth';
-    if (A.wave === 'sine' || ((A.harm[1] != null ? A.harm[1] : -60) < -18 && (A.harm[2] != null ? A.harm[2] : -60) < -24)) return 'sub';
-    if (A.decayMs != null && A.decayMs < 450 && A.pluckDb > 6 && (A.harm[5] != null ? A.harm[5] : -60) > -28) return 'slap';
+    if (!A) return 'synth'; const h = i => (A.harm[i] != null ? A.harm[i] : -60);
+    if (A.wave === 'sine' || (h(1) < -18 && h(2) < -24)) return 'sub';
+    if (A.decayMs != null && A.decayMs < 450 && A.pluckDb > 6 && h(5) > -28) return 'slap';
     if (A.decayMs != null && A.slopeDbOct < -8) return 'electric';
     if (A.pluckDb > 9 && A.wave === 'saw') return 'acid';
     return 'synth';
@@ -2333,21 +2420,18 @@ const Render = (() => {
     if (A.wave === 'sine' || A.wave === 'triangle') return 'flute';
     return 'synthLead';
   }
-  function classifyChords(r) {
+  function classifyChords(r, cok) {
     const P = r.patterns.inst; let cb = 0, ch = 0, hits = 0;
-    r.bars.forEach((bar, b) => { if (![0, 1, 2, 3].some(q => V.cok[bar.beat + q])) return; cb++; const s = P.chank.bars[b]; if (s) { ch++; for (const c of s) if (DIG(c)) hits++; } });
-    if (!cb) return 'pad';
-    if (ch / cb > 0.5) return hits / ch >= 6 ? 'chank' : 'stabs';
-    return 'strings';
+    r.bars.forEach((bar, b) => { if (![0, 1, 2, 3].some(qq => cok[bar.beat + qq])) return; cb++; const s = P.chank.bars[b]; if (s) { ch++; for (const c of s) if (DIG(c)) hits++; } });
+    if (!cb) return 'pad'; if (ch / cb > 0.5) return hits / ch >= 6 ? 'chank' : 'stabs'; return 'strings';
   }
-  const keep = (o, d) => { const r = { ...d }; if (o) for (const k in d) if (o[k] != null) r[k] = o[k]; return r; };
+  const keep = (o, d) => { const x = { ...d }; if (o) for (const k in d) if (o[k] != null) x[k] = o[k]; return x; };
   async function analyzeSounds(r, buf) {
-    const src = { L: buf.getChannelData(0), R: buf.numberOfChannels > 1 ? buf.getChannelData(1) : buf.getChannelData(0), sr: buf.sampleRate };
-    const pause = () => new Promise(res => setTimeout(res, 0)), safe = f => { try { return f(); } catch (e) { console.warn(e); return null; } };
+    const src = srcOf(buf), safe = f => { try { return f(); } catch (e) { console.warn(e); return null; } };
     const out = { stats: { bass: noteStats(r.bass.notes, r), lead: noteStats(r.melody.notes, r) } };
-    out.bass = safe(() => analyzeTonal(r.bass.notes, src)); await pause(); if (V.r !== r) return null;
-    out.lead = safe(() => analyzeTonal(r.melody.notes, src)); await pause(); if (V.r !== r) return null;
-    out.kick = safe(() => analyzeKick(src)); out.snare = safe(() => analyzeSnare(src)); out.hats = safe(() => analyzeHats(src));
+    out.bass = safe(() => analyzeTonal(r.bass.notes, src)); await pause();
+    out.lead = safe(() => analyzeTonal(r.melody.notes, src)); await pause();
+    out.kick = safe(() => analyzeKick(r, src)); out.snare = safe(() => analyzeSnare(r, src)); out.hats = safe(() => analyzeHats(r, src));
     const k = keep(out.kick, KITS['909'].kick);
     out.recipes = { kick: { startHz: clamp(k.startHz, 60, 400), endHz: clamp(k.endHz, 35, 120), sweepMs: clamp(k.sweepMs, 10, 200), decayMs: clamp(k.decayMs, 80, 1200), clickDb: k.clickDb },
       snare: keep(out.snare, { type: 'clap', toneHz: 200, noise: 0.75, decayMs: 200 }),
@@ -2356,28 +2440,26 @@ const Render = (() => {
     return out;
   }
 
-  /* ---------------- sound UI ---------------- */
+  /* ======================= SOUND UI ======================= */
   function describeTonal(A, st) {
     const W = { saw: 'saw-like (all harmonics)', square: 'square-like (odd harmonics)', pulse: 'pulse-like (weak even harmonics)', triangle: 'triangle-like (soft, odd harmonics)', sine: 'sine-like (almost pure)' }[A.wave];
     const p = [W, A.cutoffHz ? `low-pass around ${A.cutoffHz} Hz` : 'bright / open filter', A.attackMs == null ? '' : A.attackMs < 30 ? 'fast attack' : `attack ~${A.attackMs} ms`,
-      A.decayMs == null ? 'sustained' : `drops 6 dB in ~${A.decayMs} ms`, A.sustain != null ? `sustain ~${Math.round(A.sustain * 100)}%` : '',
-      A.pluckDb > 4 ? `filter envelope / pluck (−${A.pluckDb} dB)` : 'little filter movement', `stereo width ${Math.round(A.width * 100)}%${A.width > 0.2 ? ' (chorus / unison)' : ''}`];
-    if (st) p.push(`legato ${Math.round(st.legato * 100)}%`, `octave jumps ${Math.round(st.octave * 100)}%`, `range ${st.range}`);
+      A.decayMs == null ? 'sustained' : `drops 6 dB in ~${A.decayMs} ms`, A.sustain != null ? `sustain ~${perc(A.sustain)}` : '',
+      A.pluckDb > 4 ? `filter envelope / pluck (−${A.pluckDb} dB)` : 'little filter movement', `stereo width ${perc(A.width)}${A.width > 0.2 ? ' (chorus / unison)' : ''}`];
+    if (st) p.push(`legato ${perc(st.legato)}`, `octave jumps ${perc(st.octave)}`, `range ${st.range}`);
     return p.filter(Boolean).join(' · ');
   }
-  const describeKick = K => !K ? 'Not enough clean kick hits – using a 909-style default.' : `pitch ${K.startHz ?? '?'} → ${K.endHz ?? '?'} Hz in ~${K.sweepMs ?? '?'} ms · decay ${K.decayMs ?? '?'} ms (−20 dB) · click ${K.clickDb} dB` +
-    (K.decayMs > 450 ? ' · long boom (808-like)' : K.startHz > 150 && K.sweepMs < 40 ? ' · punchy sweep (909-like)' : ' · short, tight (live / 707-like)');
-  const describeSnare = Sn => !Sn ? 'Not enough clean snare/clap hits – using a clap default.' : `${Sn.type === 'clap' ? `clap (${Sn.bursts} bursts)` : 'snare (single hit)'} · body ~${Sn.toneHz} Hz · noise ${Math.round(Sn.noise * 100)}% · decay ${Sn.decayMs ?? '?'} ms`;
+  const kitGuess = K => (!K ? '909' : K.decayMs > 450 ? '808' : K.startHz > 150 && K.sweepMs < 45 ? '909' : 'live');
+  const describeKick = K => !K ? 'Not enough clean kick hits – using a 909-style default.' : `pitch ${K.startHz ?? '?'} → ${K.endHz ?? '?'} Hz in ~${K.sweepMs ?? '?'} ms · decay ${K.decayMs ?? '?'} ms (−20 dB) · click ${K.clickDb} dB · closest kit: ${NAME[kitGuess(K)]}`;
+  const describeSnare = Sn => !Sn ? 'Not enough clean snare/clap hits – using a clap default.' : `${Sn.type === 'clap' ? `clap (${Sn.bursts} bursts)` : 'snare (single hit)'} · body ~${Sn.toneHz} Hz · noise ${perc(Sn.noise)} · decay ${Sn.decayMs ?? '?'} ms`;
   function drawHarm(cv, A) {
-    const { ctx, w, h } = setup(cv, 120), n = 12, bw = w / n, Y = d => 6 + clamp(-d / 48, 0, 1) * (h - 22);
-    ctx.font = '9px system-ui';
+    const { ctx, w, h } = setup(cv, 120), n = 12, bw = w / n, Y = d => 6 + clamp(-d / 48, 0, 1) * (h - 22); ctx.font = '9px system-ui';
     for (let i = 0; i < n; i++) { const d = A.harm[i]; if (d == null) continue; ctx.fillStyle = i % 2 ? '#4fd1ff' : '#ff4fa3'; ctx.fillRect(i * bw + bw * 0.2, Y(d), bw * 0.6, h - 16 - Y(d)); ctx.fillStyle = '#a99bc2'; ctx.fillText(i + 1, i * bw + bw * 0.35, h - 4); }
     ctx.strokeStyle = '#ffffffaa'; ctx.setLineDash([3, 3]); ctx.beginPath();
     for (let i = 0; i < n; i++) { const x = i * bw + bw / 2, y = Y(-20 * Math.log10(i + 1)); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.stroke(); ctx.setLineDash([]);
   }
   function drawEnv(cv, A) {
-    const { ctx, w, h } = setup(cv, 120), X = t => t / 500 * w, Y = d => 6 + clamp(-d / 40, 0, 1) * (h - 18);
-    ctx.font = '9px system-ui';
+    const { ctx, w, h } = setup(cv, 120), X = t => t / 500 * w, Y = d => 6 + clamp(-d / 40, 0, 1) * (h - 18); ctx.font = '9px system-ui';
     [-6, -20].forEach(d => { ctx.fillStyle = '#ffffff1c'; ctx.fillRect(0, Y(d), w, 1); ctx.fillStyle = '#a99bc2'; ctx.fillText(d + ' dB', 2, Y(d) - 2); });
     ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2; ctx.beginPath(); let first = true;
     A.curve.forEach((d, i) => { if (d == null) return; const x = X(i * A.dt * 1000); if (x > w) return; first ? ctx.moveTo(x, Y(d)) : ctx.lineTo(x, Y(d)); first = false; }); ctx.stroke();
@@ -2391,266 +2473,203 @@ const Render = (() => {
   }
   function renderSounds() {
     const Sx = V.sounds, r = V.r; if (!Sx) return; if (!vis('sound')) { V.sDirty = true; return; } V.sDirty = false;
-    const btns = k => `<span class="sp"></span><button data-snd="${k}">▶︎ hear</button><button data-sndcopy="${k}">copy</button>`;
-    const tonalCard = (k, name) => { const A = Sx[k], det = NAME[Sx.classes[k]];
-      return `<div class="pcard"><div class="hd"><b>${name}</b><span class="conf">sounds like: ${esc(det)}</span>${A ? `<small class="dim">${A.n} notes</small>` : ''}${btns(k)}</div>
-        ${A ? `<p class="small">${esc(describeTonal(A, Sx.stats[k]))}</p>
-        <div class="two"><div><small class="dim">harmonics vs. the 1st (dB) · pink odd, blue even · dotted = ideal saw</small><canvas id="cv-h-${k}"></canvas></div>
-        <div><small class="dim">average note envelope (first 500 ms)</small><canvas id="cv-e-${k}"></canvas></div></div>` : '<p class="small dim">Not enough clear notes to measure – using the model defaults.</p>'}
-        <div class="recipe">${esc(JSON.stringify(recipeJSON(k)))}</div></div>`; };
-    const chordShare = V.cok.length ? Math.round(V.cok.reduce((a, b) => a + b, 0) / V.cok.length * 100) : 0;
-    $('#v4-sounds').innerHTML = tonalCard('bass', 'Bass') + tonalCard('lead', 'Lead / melody')
-      + `<div class="pcard"><div class="hd"><b>Chords</b><span class="conf">plays as: ${esc(NAME[V.auto.chords])}</span>${btns('chords')}</div>
-        <p class="small">${chordShare ? `Chords detected in ${chordShare}% of beats${V.auto.chords === 'chank' || V.auto.chords === 'stabs' ? ' · played rhythmically (stab / chank lane)' : ' · sustained'}.` : 'No chord instrument detected.'}</p>
-        <div class="recipe">${esc(JSON.stringify(recipeJSON('chords')))}</div></div>`
-      + `<div class="pcard"><div class="hd"><b>Kick</b>${Sx.kick ? `<small class="dim">${Sx.kick.hits} hits</small>` : ''}${btns('kick')}</div><p class="small">${esc(describeKick(Sx.kick))}</p><div class="recipe">${esc(JSON.stringify(recipeJSON('kick')))}</div></div>`
-      + `<div class="pcard"><div class="hd"><b>Snare / clap</b>${Sx.snare ? `<small class="dim">${Sx.snare.hits} hits</small>` : ''}${btns('snare')}</div><p class="small">${esc(describeSnare(Sx.snare))}</p><div class="recipe">${esc(JSON.stringify(recipeJSON('snare')))}</div></div>`
-      + `<div class="pcard"><div class="hd"><b>Hi-hats</b>${btns('hats')}</div><p class="small">${Sx.hats ? `brightness ~${Sx.hats.brightHz} Hz · ` : ''}closed ${r.sound.chatDecayMs ?? '–'} ms · open ${r.sound.ohatDecayMs ?? '–'} ms</p><div class="recipe">${esc(JSON.stringify(recipeJSON('hats')))}</div></div>`;
+    const btns = k => `<span class="sp"></span><button data-snd="${k}">▶︎ hear</button><button data-sndcopy="${k}">copy</button>`, rec = k => `<div class="recipe">${esc(JSON.stringify(recipeJSON(k)))}</div>`;
+    const tonal = (k, name) => { const A = Sx[k];
+      return `<div class="pcard"><div class="hd"><b>${name}</b><span class="conf">sounds like: ${esc(NAME[Sx.classes[k]])}</span>${A ? `<small class="dim">${A.n} notes</small>` : ''}${btns(k)}</div>
+        ${A ? `<p class="small">${esc(describeTonal(A, Sx.stats[k]))}</p><div class="two"><div><small class="dim">harmonics vs. the 1st (dB) · pink odd, blue even · dotted = ideal saw</small><canvas id="cv-h-${k}"></canvas></div>
+        <div><small class="dim">average note envelope (first 500 ms)</small><canvas id="cv-e-${k}"></canvas></div></div>` : '<p class="small dim">Not enough clear notes to measure – using model defaults.</p>'}${rec(k)}</div>`; };
+    const cs = V.cok.length ? Math.round(V.cok.reduce((a, b) => a + b, 0) / V.cok.length * 100) : 0;
+    $('#v5-sounds').innerHTML = tonal('bass', 'Bass') + tonal('lead', 'Lead / melody')
+      + `<div class="pcard"><div class="hd"><b>Chords</b><span class="conf">plays as: ${esc(NAME[V.auto.chords])}</span>${btns('chords')}</div><p class="small">${cs ? `Chords in ${cs}% of beats${['chank', 'stabs'].includes(V.auto.chords) ? ' · played rhythmically on the stab lane' : ' · sustained'}.` : 'No chord instrument detected.'}</p>${rec('chords')}</div>`
+      + `<div class="pcard"><div class="hd"><b>Kick</b>${Sx.kick ? `<small class="dim">${Sx.kick.hits} hits</small>` : ''}${btns('kick')}</div><p class="small">${esc(describeKick(Sx.kick))}</p>${rec('kick')}</div>`
+      + `<div class="pcard"><div class="hd"><b>Snare / clap</b>${Sx.snare ? `<small class="dim">${Sx.snare.hits} hits</small>` : ''}${btns('snare')}</div><p class="small">${esc(describeSnare(Sx.snare))}</p>${rec('snare')}</div>`
+      + `<div class="pcard"><div class="hd"><b>Hi-hats</b>${btns('hats')}</div><p class="small">${Sx.hats ? `brightness ~${Sx.hats.brightHz} Hz · ` : ''}closed ${r.sound.chatDecayMs ?? '–'} ms · open ${r.sound.ohatDecayMs ?? '–'} ms</p>${rec('hats')}</div>`;
     for (const k of ['bass', 'lead']) if (Sx[k]) { drawHarm($(`#cv-h-${k}`), Sx[k]); drawEnv($(`#cv-e-${k}`), Sx[k]); }
   }
 
-  /* ---------------- export & copy ---------------- */
+  /* ======================= ENGINE TAB ======================= */
+  const corpus = () => { try { return JSON.parse(localStorage.getItem('dda-corpus-v2') || '[]'); } catch (e) { return []; } };
+  const block = (file, text, code) => `<div class="pcard"><div class="hd"><span class="conf">${esc(file)}</span><span class="sp"></span>${code ? `<button data-copy="${esc(code)}">copy</button>` : ''}</div>
+    <p class="small">${text}</p>${code ? `<div class="recipe">${esc(code).replace(/\n/g, '<br>')}</div>` : ''}</div>`;
+  const card = (t, inner) => `<section class="card"><h2>${t}</h2>${inner}</section>`;
+  function guessEra(r) {
+    const C = corpus(), b = r.global.bpm, p = r.sound.pumpDb || 0, styles = [...new Set(C.map(e => e.style))].filter(s => s !== 'other');
+    if (!styles.length) return b < 118 ? 'disco' : p >= 3 ? 'french' : 'discohouse';
+    let bs = styles[0], bd = Infinity;
+    styles.forEach(st => { const L = C.filter(e => e.style === st), d = Math.abs(b - med(L.map(e => e.bpm))) / 4 + Math.abs(p - (med(L.map(e => e.pumpDb)) || 0)) / 2; if (d < bd) { bd = d; bs = st; } });
+    return bs;
+  }
+  function gaps(L) {
+    const n = L.length, share = f => L.filter(f).length / n, out = [];
+    const c7 = med(L.map(e => (e.chordTypes ? e.chordTypes.dom7 + e.chordTypes.maj7 + e.chordTypes.min7 : null)));
+    if (c7 > 0.25) out.push(['00-core.js · chordNotes / VIBES', `7th chords are ${perc(c7)} of the harmony – chords need m7, maj7 and 7 (and 9ths for French house).`]);
+    const modal = share(e => e.scale === 'dorian' || e.scale === 'mixolydian');
+    if (modal > 0) out.push(['00-core.js · SCALES', `${perc(modal)} ${n > 1 ? 'of tracks are' : 'is'} dorian / mixolydian – make sure SCALES has both modes.`]);
+    const odd = med(L.map(e => (e.bassLetters ? ['2', '4', '6', '*'].reduce((a, k) => a + (e.bassLetters[k] || 0), 0) : null)));
+    if (odd > 0.08) out.push(['20-parts.js · bass letters', `${perc(odd)} of bass notes fall outside 0 o 3 5 b L – add letters for the 9th (2), 4th (4), 6th (6) and chromatic approach notes.`]);
+    const sw = med(L.map(e => e.swing16));
+    if (sw > 53) out.push(['47-groove.js · FEEL', `16th swing is ${sw}% – FEEL needs a swing amount, not only per-part offsets.`]);
+    const pd = med(L.map(e => e.pumpDb));
+    if (pd >= 2) out.push(['40-audio.js · buses', `The music ducks ${pd} dB on every kick – add a kick-triggered sidechain on the music bus (release ≈ ¼ beat).`]);
+    if (med(L.map(e => e.phraseBars)) === 8) out.push(['47-groove.js · PHRASE', 'Songs repeat in 8-bar phrases – add 8-bar phrase shapes (e.g. A A A B with a fill in bar 8) next to the 4-bar ones.']);
+    const p8 = med(L.map(e => e.phrase8));
+    if (p8 != null && p8 < 0.6) out.push(['30-blocks.js · BLOCKS', `Only ${perc(p8)} of sections are multiples of 8 bars – allow 4-bar blocks for pickups, fills and short breaks.`]);
+    const bb = med(L.flatMap(e => e.buildBars || []));
+    if (bb) out.push(['30-blocks.js · MOVES', `Build-ups last ~${bb} bars – add a build move (snare roll + rising filter + riser) spanning ${bb >= 8 ? '8–16' : '4–8'} bars.`]);
+    const dr = L.reduce((a, e) => a + (e.drops || 0), 0) / n;
+    if (dr >= 1) out.push(['30-blocks.js · BLOCKS', `${dr.toFixed(1)} drops per track – a drop block (kick + bass return after a breakdown, crash on bar 1) is essential.`]);
+    const vox = med(L.map(e => e.stemBalance && e.stemBalance.vocals));
+    if (vox > 0.2) out.push(['44-vocals.js', `Vocals carry ${perc(vox)} of the energy – vocal hooks and chops deserve their own block parts and moves.`]);
+    const miss = {}; L.forEach(e => e.inst && Object.values(e.inst).forEach(x => { if (x && !DASCO_HAS.has(x)) miss[x] = (miss[x] || 0) + 1; }));
+    if (Object.keys(miss).length) out.push(['42-voices.js · 45-sounds.js', `Instruments heard that Dasco may not have yet: ${Object.entries(miss).map(([k, c]) => NAME[k] + (n > 1 ? ' ×' + c : '')).join(', ')}.`]);
+    return out;
+  }
+  function trackAdvice(r) {
+    const g = r.global, P = r.patterns.inst, Fp = r.feel.parts, s = r.sound, A = r.arrangement, out = [], add = (sec, file, text, code) => out.push({ sec, file, text, code });
+    const era = guessEra(r);
+    add('Set up', '00-core.js · ERA', `Closest era: <b>${esc(era)}</b> · ${Math.round(g.bpm)} BPM · ${esc(r.key.name)} (${r.key.scale}) · swing ${g.swing16}%.`,
+      `// ERA.${era} – heard in "${r.fileName}"\n{ tempo: ${Math.round(g.bpm)}, key: '${r.key.name.split(' ')[0]}', scale: '${r.key.scale}', swing: ${g.swing16} }`);
+    const dl = ['kick', 'snare', 'chat', 'ohat', 'perc'].map(k => [k, pair2(P[k].bars, true)]).filter(x => x[1]);
+    if (dl.length) add('Patterns', '20-parts.js · DRUM_T / PERC_T', 'Main 2-bar pattern per voice (digits = velocity, "." = rest), from the cleaned drums.', dl.map(([k, v]) => `${k.padEnd(5)}: '${v}',`).join('\n'));
+    const bs = pair2(P.bass.bars, false);
+    if (bs) add('Patterns', '20-parts.js · BASS_LIB', `Main 2-bar bassline in Dasco letters${/[246*]/.test(bs) ? ' – uses letters Dasco doesn’t have yet (see gaps)' : ''}.`, `'${bs}',`);
+    const gt = pair2(P.chank.bars, true); if (gt) add('Patterns', '20-parts.js · GTR_LIB', 'Guitar / stab rhythm (2 bars).', `'${gt}',`);
+    const lp = r.chords.loops[0]; if (lp) add('Patterns', '46-walk.js · VIBES / KEYS_LIB', `Main chord loop ${esc(lp.chords.join(' – '))} (${lp.bars} bars, ×${lp.count}).`, `{ roman: '${lp.roman.join(' ')}', bars: ${lp.bars} }`);
+    const hk = r.hooks.find(h => h.melody.length); if (hk) add('Patterns', 'hook part', `Hook: ${esc(hk.kind)}, ${hk.bars} bar${hk.bars > 1 ? 's' : ''}, ×${hk.count}.`, `'${hk.melody.slice(0, 16).join(' ')}'`);
+    if (V.phr.length) add('Phrases', '47-groove.js · PHRASE / patFor', `The song repeats in ${V.L}-bar phrases. Pattern per phrase (same letter = same pattern):`, ['bass', 'lead', 'chords', 'drums'].map(k => `${k.padEnd(6)}: ${form(k) || '–'}`).join('\n'));
+    const seen = new Set(), defs = [];
+    A.blocks.forEach((b, i) => { const id = slug(b.name); if (seen.has(id)) return; seen.add(id);
+      const parts = new Set(b.parts.map(p => PART[p] || p)); if ((r.sections[i] || {}).other > 0.45) parts.add('chords');
+      defs.push(`{id:'${id}', name:'${id.toUpperCase()}', parts:[${[...parts].map(p => `'${p}'`)}], sweep:[${b.sweep}], moves:[${b.events.some(e => e.startsWith('drop')) ? "[0,'crash']" : ''}]},`); });
+    add('Song', '30-blocks.js · BLOCKS + SONG', `${A.blocks.length} sections → ${A.blocks.reduce((a, b) => a + b.blocks, 0)} eight-bar blocks · entry order: ${A.entry.map(e => e.k).join(' → ') || '–'}.`,
+      defs.join('\n') + `\nSONG = [${A.blocks.flatMap(b => Array(b.blocks).fill(`'${slug(b.name)}'`)).join(', ')}];`);
+    const fl = DRUMK.filter(k => Fp[k] && (Math.abs(Fp[k].offsetMs) >= 3 || Fp[k].swing16 > 53)).map(k => `${k}: { offsetMs: ${Fp[k].offsetMs}, swing16: ${Fp[k].swing16 ?? 50} },`);
+    add('Feel & sound', '47-groove.js · FEEL', fl.length ? 'Micro-timing vs. the kick (+ = late) and swing per part.' : 'Tight, straight timing – FEEL can stay at zero.', fl.join('\n') || null);
+    add('Feel & sound', '45-sounds.js · SOUNDS', `Bass: ${NAME[inst('bass')]} · chords: ${NAME[inst('chords')]} · lead: ${NAME[inst('lead')]}${V.sounds ? '' : ' (sound analysis still running)'}.`,
+      JSON.stringify({ bass: recipeJSON('bass'), chords: recipeJSON('chords'), lead: recipeJSON('lead') }, null, 1));
+    add('Feel & sound', '41-drums.js · KITX · 40-audio.js', `Kit: ${NAME[kitGuess(V.sounds && V.sounds.kick)]} · kick decay ${s.kickDecayMs ?? '–'} ms · hats ${s.chatDecayMs ?? '–'} / ${s.ohatDecayMs ?? '–'} ms${s.pumpDb >= 1.5 ? ` · sidechain pump ${s.pumpDb} dB` : ''}.`,
+      JSON.stringify({ kick: recipeJSON('kick'), snare: recipeJSON('snare'), hats: recipeJSON('hats') }, null, 1));
+    const sb = g.stemBalance; add('Feel & sound', '45-sounds.js · TRIM', `Energy split: drums ${perc(sb.drums)} · bass ${perc(sb.bass)} · vocals ${perc(sb.vocals)} · other ${perc(sb.other)} – target for TRIM levels.`);
+    return out;
+  }
+  function corpusAdvice() {
+    const C = corpus(); if (!C.length) return '<p class="small dim">Analyse several songs with a style tag (batch works) to get engine suggestions per era.</p>';
+    return [...new Set(C.map(e => e.style))].map(st => {
+      const L = C.filter(e => e.style === st), bpm = L.map(e => e.bpm), sc = {}; L.forEach(e => (sc[e.scale] = (sc[e.scale] || 0) + 1));
+      const top = k => { const f = {}; L.forEach(e => { const s = e.main2 && e.main2[k]; if (s) f[s] = (f[s] || 0) + 1; }); return Object.entries(f).sort((a, b) => b[1] - a[1]).slice(0, 5); };
+      const ic = k => { const f = {}; L.forEach(e => { const x = e.inst && e.inst[k]; if (x) f[x] = (f[x] || 0) + 1; }); return Object.entries(f).sort((a, b) => b[1] - a[1]).map(([x, c]) => `${NAME[x] || x} ×${c}`).join(', ') || '–'; };
+      const lib = ['kick', 'snare', 'chat', 'ohat', 'perc', 'bass'].map(k => [k, top(k)]).filter(x => x[1].length);
+      const era = `ERA.${st} = { tempo: ${Math.round(med(bpm))}, tempoRange: [${Math.round(q(bpm, 0.1))}, ${Math.round(q(bpm, 0.9))}], swing: ${med(L.map(e => e.swing16)) ?? 50}, pumpDb: ${med(L.map(e => e.pumpDb)) ?? 0}, kickDecayMs: ${med(L.map(e => e.kickDecayMs)) ?? 'null'}, phraseBars: ${med(L.map(e => e.phraseBars)) ?? 4}, scales: ${JSON.stringify(sc)} };`;
+      return `<h3 class="h3">${esc(st)} · ${L.length} track${L.length > 1 ? 's' : ''}</h3>` + block('00-core.js · ERA', `Era defaults measured across these tracks. Typical instruments – bass: ${ic('bass')} · chords: ${ic('chords')} · lead: ${ic('lead')}.`, era)
+        + (lib.length ? block('20-parts.js · DRUM_T / BASS_LIB', 'Most common 2-bar patterns in this style (×n = tracks).', lib.map(([k, t]) => `// ${k}\n` + t.map(([s, c]) => `'${s}', // ×${c}`).join('\n')).join('\n')) : '')
+        + gaps(L).map(([f, t]) => block(f, t)).join('');
+    }).join('');
+  }
+  function renderEngine() {
+    V.eDirty = false; let h = ''; const r = V.r;
+    if (r && r.summary && V.phr.length) { const T = trackAdvice(r), secs = [...new Set(T.map(x => x.sec))], G = gaps([r.summary]);
+      h += card(`This track → Dasco · ${esc(r.fileName)}`, '<p class="small dim">What the engine needs to recreate this song. Names follow the Dasco README – adapt fields where your code differs.</p>'
+        + secs.map(s => `<h3 class="h3">${s}</h3>` + T.filter(x => x.sec === s).map(x => block(x.file, x.text, x.code)).join('')).join('')
+        + '<h3 class="h3">Engine gaps</h3>' + (G.map(([f, t]) => block(f, t)).join('') || '<p class="small dim">Nothing missing – Dasco should already cover this track.</p>'));
+    } else h += card('This track → Dasco', `<p class="small dim">${r ? 'Refining the analysis…' : 'Analyse a song to get suggestions for it.'}</p>`);
+    $('#v5-eng').innerHTML = h + card('All analysed tracks → Dasco', corpusAdvice());
+  }
+
+  /* ======================= MIDI & export ======================= */
   function download(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000); }
   async function copy(t, btn) {
     try { await navigator.clipboard.writeText(t); } catch (e) { const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch (_) {} ta.remove(); }
     if (btn) { const o = btn.textContent; btn.textContent = '✓'; setTimeout(() => (btn.textContent = o), 900); }
   }
+  function midiFile(tracks, bpm) {
+    const vlq = n => { const b = [n & 0x7f]; while ((n >>= 7)) b.unshift((n & 0x7f) | 0x80); return b; }, str = s => [...s].map(c => c.charCodeAt(0) & 0x7f);
+    const chunk = (id, d) => [...str(id), (d.length >>> 24) & 255, (d.length >> 16) & 255, (d.length >> 8) & 255, d.length & 255, ...d];
+    const tp = Math.round(60e6 / bpm), t0 = [0, 0xff, 0x51, 3, (tp >> 16) & 255, (tp >> 8) & 255, tp & 255, 0, 0xff, 0x58, 4, 4, 2, 24, 8, 0, 0xff, 0x2f, 0];
+    const trk = tr => { const ev = []; tr.notes.forEach(n => { ev.push([n.s * 24, 0x90 | tr.ch, n.m, clamp(Math.round(n.v * 127), 1, 127)]); ev.push([(n.s + n.l) * 24 - 1, 0x80 | tr.ch, n.m, 0]); });
+      ev.sort((a, b) => a[0] - b[0] || (a[1] & 0xf0) - (b[1] & 0xf0));
+      const d = [0, 0xff, 0x03, ...vlq(tr.name.length), ...str(tr.name)]; let last = 0; ev.forEach(([t, st, nt, v]) => { d.push(...vlq(Math.max(0, t - last)), st, nt, v); last = t; });
+      d.push(0, 0xff, 0x2f, 0); return chunk('MTrk', d); };
+    const tt = tracks.filter(t => t.notes.length);
+    return new Uint8Array([...chunk('MThd', [0, 1, 0, tt.length + 1, 0, 96]), ...chunk('MTrk', t0), ...tt.flatMap(trk)]);
+  }
+  function midiFromD(D, name) {
+    const clap = V.sounds && V.sounds.snare && V.sounds.snare.type === 'clap', GM = { kick: 36, snare: clap ? 39 : 38, chat: 42, ohat: 46, perc: 63 };
+    const tracks = [{ name: 'Bass', ch: 0, notes: D.bass.map(n => ({ ...n, v: 0.85 })) }, { name: 'Lead', ch: 1, notes: D.lead.map(n => ({ ...n, v: 0.8 })) },
+      { name: 'Chords', ch: 2, notes: D.chords.flatMap(c => c.ms.map(m => ({ s: c.s, l: c.l, m, v: 0.7 }))) },
+      { name: 'Stabs', ch: 3, notes: D.drums.filter(x => x.row === 5).flatMap(x => { const c = D.chords.find(cc => x.s >= cc.s && x.s < cc.s + cc.l); return c ? c.ms.map(m => ({ s: x.s, l: 1, m: m + 12, v: x.v })) : []; }) },
+      { name: 'Drums', ch: 9, notes: D.drums.filter(x => x.row < 5).map(x => ({ s: x.s, l: 1, m: GM[DRUMK[x.row]], v: x.v })) }];
+    download(new Blob([midiFile(tracks, V.r.global.bpm)], { type: 'audio/midi' }), (V.r.fileName || 'track').replace(/\.[^.]+$/, '') + `.${name}.mid`);
+  }
   function exportJSON() {
     const r = V.r, KS = ['bass', 'lead', 'chords', 'drums'];
-    const o = { schema: 'disco-dasco/phrases@4', source: r.fileName, bpm: Math.round(r.global.bpm), key: r.key.name, scale: r.key.scale, phraseBars: V.L,
-      instruments: { bass: inst('bass'), chords: inst('chords'), lead: inst('lead'), kit: inst('kit') },
-      phrases: V.phr.map((p, i) => ({ index: i + 1, bars: [p.b0 + 1, p.b1], start: +r.bars[p.b0].start.toFixed(2), partial: !!p.partial,
-        ids: Object.fromEntries(KS.map(k => [k, (V.uniq[k].find(c => c.occ.includes(i)) || {}).id || null])) })),
+    const o = { schema: 'disco-dasco/phrases@5', source: r.fileName, bpm: Math.round(r.global.bpm), key: r.key.name, scale: r.key.scale, phraseBars: V.L, refinement: { drums: SET.level, drumReport: r._drumRep, notes: r._noteRep },
+      instruments: { bass: inst('bass'), chords: inst('chords'), lead: inst('lead'), kit: inst('kit') }, form: Object.fromEntries(KS.map(k => [k, form(k)])),
+      phrases: V.phr.map((p, i) => ({ index: i + 1, bars: [p.b0 + 1, p.b1], start: +r.bars[p.b0].start.toFixed(2), partial: !!p.partial, ids: Object.fromEntries(KS.map(k => [k, (V.uniq[k].find(c => c.occ.includes(i)) || {}).id || null])) })),
       patterns: Object.fromEntries(KS.map(k => [k, V.uniq[k].map(c => { const D = consData(k, c), txt = itemText(k, D, V.L);
         return { id: c.id, count: c.occ.length, consistency: D.conf != null ? +D.conf.toFixed(2) : null, at: c.occ.map(x => +r.bars[V.phr[x].b0].start.toFixed(2)), data: k === 'chords' ? txt : JSON.parse(txt) }; })])),
-      sounds: V.sounds ? { bass: V.sounds.bass, lead: V.sounds.lead, kick: V.sounds.kick, snare: V.sounds.snare, hats: V.sounds.hats,
-        recipes: Object.fromEntries(['bass', 'lead', 'chords', 'kick', 'snare', 'hats'].map(k => [k, recipeJSON(k)])) } : null };
+      sounds: V.sounds ? { bass: V.sounds.bass, lead: V.sounds.lead, kick: V.sounds.kick, snare: V.sounds.snare, hats: V.sounds.hats, recipes: Object.fromEntries(['bass', 'lead', 'chords', 'kick', 'snare', 'hats'].map(k => [k, recipeJSON(k)])) } : null };
     download(new Blob([JSON.stringify(o, null, 1)], { type: 'application/json' }), (r.fileName || 'track').replace(/\.[^.]+$/, '') + '.phrases.json');
   }
 
-  /* ---------------- events ---------------- */
+  /* ======================= events ======================= */
   document.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
-    if (d.tab) { setTimeout(refresh, 0); return; }
+    if (d.tab) { setTimeout(() => { if (d.tab === 'engine') V.eDirty = true; refresh(); }, 0); return; }
     if (d.snd) return hear(d.snd);
     if (d.sndcopy) return copy(JSON.stringify(recipeJSON(d.sndcopy), null, 1), b);
-    if (!V.r) return;
-    if (d.v4) {
-      const ph = V.phr[V.sel], r = V.r;
-      if (d.v4 === 'prev' || d.v4 === 'next') { V.sel = clamp(V.sel + (d.v4 === 'next' ? 1 : -1), 0, V.phr.length - 1); renderMain(); }
-      else if (d.v4 === 'orig') playOrig(r.bars[ph.b0].start, r.bars[ph.b1 - 1].end, 'ph-main');
-      else if (d.v4 === 'synth') playSynth(rollData(ph.b0, ph.b1 - ph.b0), ph.b1 - ph.b0, mainLay(), 'ph-main');
-      else if (d.v4 === 'loop') { V.loop = !V.loop; b.classList.toggle('on', V.loop); }
-      else if (d.v4 === 'stop') stopAll();
-      else if (d.v4 === 'export') exportJSON();
-    }
-    else if (d.len) { V.L = +d.len; V.sel = 0; computePhrases(); renderMain(); renderList(); }
+    if (!V.r || !V.phr.length) return;
+    if (d.v5) { const ph = V.phr[V.sel], r = V.r, nb = ph.b1 - ph.b0;
+      if (d.v5 === 'prev' || d.v5 === 'next') { V.sel = clamp(V.sel + (d.v5 === 'next' ? 1 : -1), 0, V.phr.length - 1); renderMain(); }
+      else if (d.v5 === 'orig') playOrig(r.bars[ph.b0].start, r.bars[ph.b1 - 1].end, 'ph-main');
+      else if (d.v5 === 'synth') playSynth(rollData(ph.b0, nb), nb, mainLay(), 'ph-main');
+      else if (d.v5 === 'loop') { V.loop = !V.loop; b.classList.toggle('on', V.loop); }
+      else if (d.v5 === 'stop') stopAll();
+      else if (d.v5 === 'midi') midiFromD(rollData(ph.b0, nb), `phrase${V.sel + 1}`);
+      else if (d.v5 === 'midisong') midiFromD(rollData(0, r.bars.length), 'song');
+      else if (d.v5 === 'export') exportJSON(); }
+    else if (d.len) { V.L = +d.len; V.sel = 0; computePhrases(); renderMain(); renderList(); V.eDirty = true; }
     else if (d.layer) { V.mute[d.layer] = !V.mute[d.layer]; renderMain(); }
     else if (d.inst) { V.inst = d.inst; renderList(); }
     else if (d.pp) { const it = V.items[+d.i]; if (!it) return; const id = `ph-${V.inst}-${d.i}`;
-      if (d.pp === 'orig') playOrig(it.start, it.end, id); else if (d.pp === 'synth') playSynth(it.D, it.nb, it.lay, id); else copy(itemText(V.inst, it.D, it.nb), b); }
+      if (d.pp === 'orig') playOrig(it.start, it.end, id); else if (d.pp === 'synth') playSynth(it.D, it.nb, it.lay, id);
+      else if (d.pp === 'midi') midiFromD(it.D, `${V.inst}-${it.c ? it.c.id : d.i}`); else copy(itemText(V.inst, it.D, it.nb), b); }
   });
   document.addEventListener('change', e => {
     const t = e.target;
-    if (t.dataset && t.dataset.voice) { V.voices[t.dataset.voice] = t.value; if (V.inst !== 'drums') renderList(); V.sDirty = true; refresh(); }
-    else if (t.id === 'v4-snap' && V.r) { cleanNotes(); V.dirty = true; refresh(); }
+    if (t.dataset && t.dataset.voice) { V.voices[t.dataset.voice] = t.value; save(); if (V.r) { renderList(); V.sDirty = V.eDirty = true; refresh(); } }
+    else if (t.id === 'v5-snap') { SET.snap = t.checked; save(); if (V.r) { cleanNotes(); V.dirty = V.eDirty = true; refresh(); } }
+    else if (t.id === 'v5-feel' || t.id === 'v5-fx') { SET[t.id.slice(3)] = t.checked; save(); }
+    else if (t.id === 'v5-level') { SET.level = t.value; save(); if (V.r) run(V.r, V.buf); }
   });
 
-  /* ---------------- hook from the app ---------------- */
-  window.DDA3 = {
-    onResult(r, buffer) {
-      stopAll(); V.r = r; V.buf = buffer; V.sel = 0; V.sounds = null;
-      V.cok = chordMask(r); cleanNotes();
-      V.L = V.Lauto = detectLen(r); computePhrases();
-      V.auto = { bass: 'synth', chords: classifyChords(r), lead: 'synthLead', kit: 'auto' };
-      $('#v4-pump').checked = r.sound.pumpDb != null && r.sound.pumpDb >= 1.5;
-      V.dirty = true; $('#v4-sounds').innerHTML = '<p class="dim small">Analysing instruments…</p>'; refresh();
-      setTimeout(async () => { const s = await analyzeSounds(r, buffer); if (V.r !== r || !s) return;
-        V.sounds = s; V.auto.bass = s.classes.bass; V.auto.lead = s.classes.lead; V.sDirty = true; V.dirty = true; refresh(); renderSounds(); }, 80);
-    } };
-})();
-</script>
-  <!-- ===================== v4.1 PATCH: stricter drum detection ===================== -->
-<script>
-'use strict';
-(() => {
-  if (!window.DDA3 || !window.DDA3.onResult) { console.warn('v4.1 drum patch: v4 add-on not found'); return; }
-  const base = window.DDA3.onResult, $ = s => document.querySelector(s);
-  const LANES = ['kick', 'snare', 'chat', 'ohat', 'perc', 'chank'];
-  const NAMES = { kick: 'kick', snare: 'snare', chat: 'c-hat', ohat: 'o-hat', perc: 'perc', chank: 'stabs' };
-  const BANDS = [['kick', 'bp', 40, 130], ['snare', 'bp', 1500, 6000], ['hat', 'hp', 7000], ['perc', 'bp', 180, 600], ['chank', 'bp', 600, 3000]];
-  const BAND_OF = { kick: 'kick', snare: 'snare', chat: 'hat', ohat: 'hat', perc: 'perc', chank: 'chank' };
-  /* min = minimum pop-out in dB, rise = minimum attack steepness in dB over ~4 ms */
-  const LCFG = { kick: { min: 6, rise: 5 }, snare: { min: 5, rise: 4 }, chat: { min: 4, rise: 3 }, ohat: { min: 4, rise: 3 }, perc: { min: 7, rise: 5 }, chank: { min: 5, rise: 4 } };
-  /* drop = how far below the song's strong hits a hit may be; frac = how regular a step must be within a section */
-  const LEV = { strict: { drop: 9, add: 2, frac: 0.3 }, normal: { drop: 12, add: 0, frac: 0.2 }, loose: { drop: 16, add: -2, frac: 0.12 } };
-  const DIG = c => !!c && c !== '.' && c !== '-';
-  const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
-  const pct = (a, p) => { if (!a.length) return 0; const s = a.slice().sort((x, y) => x - y); return s[clamp(Math.round(p * (s.length - 1)), 0, s.length - 1)]; };
-  const pause = () => new Promise(res => setTimeout(res, 0));
-  const DC = { level: localStorage.getItem('dda-drum-level') || 'normal', cur: null, envCache: new WeakMap() };
-
-  /* ---------- UI ---------- */
-  const anchor = $('#v4-voices');
-  if (anchor) anchor.insertAdjacentHTML('beforebegin', `<div class="opts4" style="align-items:center;margin-top:6px">Drum detection
-    <select id="dc-level">${['strict', 'normal', 'loose', 'raw'].map(l => `<option value="${l}"${l === DC.level ? ' selected' : ''}>${l === 'raw' ? 'raw (no cleanup)' : l}</option>`).join('')}</select>
-    <span id="dc-report"></span></div>`);
-  const rep = t => { const el = $('#dc-report'); if (el) el.textContent = t; };
-  $('#dc-level') && $('#dc-level').addEventListener('change', e => {
-    DC.level = e.target.value; localStorage.setItem('dda-drum-level', DC.level);
-    if (DC.cur) run(DC.cur.r, DC.cur.buf);
-  });
-
-  /* ---------- sample-level band envelopes of the original audio ---------- */
-  function coefs(type, sr, lo, hi) {
-    if (type === 'hp') { const w = 2 * Math.PI * lo / sr, c = Math.cos(w), al = Math.sin(w) / (2 * 0.707), a0 = 1 + al;
-      return [(1 + c) / 2 / a0, -(1 + c) / a0, (1 + c) / 2 / a0, -2 * c / a0, (1 - al) / a0]; }
-    const f0 = Math.sqrt(lo * hi), bw = Math.log2(hi / lo), w = 2 * Math.PI * f0 / sr, s = Math.sin(w), al = s * Math.sinh(Math.LN2 / 2 * bw * w / s), a0 = 1 + al;
-    return [al / a0, 0, -al / a0, -2 * Math.cos(w) / a0, (1 - al) / a0];
+  /* ======================= pipeline ======================= */
+  function prep() {
+    const r = V.r; V.cok = chordMask(r); cleanNotes(); V.L = V.Lauto = detectLen(r); computePhrases();
+    V.auto.chords = classifyChords(r, V.cok); $('#v5-pump').checked = r.sound.pumpDb != null && r.sound.pumpDb >= 1.5;
+    V.dirty = V.sDirty = V.eDirty = true; refresh();
   }
-  async function envelopes(buf, onProg) {
-    const L = buf.getChannelData(0), R = buf.numberOfChannels > 1 ? buf.getChannelData(1) : L, sr = buf.sampleRate, n = L.length, DEC = 32, m = Math.floor(n / DEC);
-    const g = Math.exp(-1 / (0.003 * sr));
-    const B = BANDS.map(([k, type, lo, hi]) => ({ k, c: coefs(type, sr, lo, hi), st: [0, 0, 0, 0], e: 0, out: new Float32Array(m) }));
-    const CH = 1 << 20;
-    for (let i0 = 0; i0 < n; i0 += CH) {
-      const i1 = Math.min(n, i0 + CH);
-      for (const b of B) {
-        let [x1, x2, y1, y2] = b.st, e = b.e, o = Math.floor(i0 / DEC), c = 0;
-        const [b0, b1, b2, a1, a2] = b.c, out = b.out;
-        for (let i = i0; i < i1; i++) {
-          const x = 0.5 * (L[i] + R[i]), y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
-          x2 = x1; x1 = x; y2 = y1; y1 = y; e = g * e + (1 - g) * y * y;
-          if (++c === DEC) { if (o < m) out[o++] = 10 * Math.log10(e + 1e-12); c = 0; }
-        }
-        b.st = [x1, x2, y1, y2]; b.e = e;
-      }
-      onProg(i1 / n); await pause();
-    }
-    return { rate: sr / DEC, env: Object.fromEntries(B.map(b => [b.k, b.out])) };
-  }
-  /* how much a hit pops out of its band: attack steepness + level jump over what came just before */
-  function feat(env, rate, t) {
-    const i = Math.round(t * rate), lag = 6, lo = Math.max(lag, i - Math.round(0.035 * rate)), hi = Math.min(env.length - 1, i + Math.round(0.04 * rate));
-    let rise = -Infinity, a = i;
-    for (let j = lo; j <= hi; j++) { const d = env[j] - env[j - lag]; if (d > rise) { rise = d; a = j; } }
-    let pre = Infinity; for (let j = Math.max(0, a - Math.round(0.04 * rate)); j <= a - lag; j++) if (env[j] < pre) pre = env[j];
-    let peak = -Infinity; for (let j = a; j <= Math.min(env.length - 1, a + Math.round(0.03 * rate)); j++) if (env[j] > peak) peak = env[j];
-    if (!isFinite(peak)) return { rise: 0, contrast: 0, at: t };
-    if (!isFinite(pre)) pre = peak - 20;
-    return { rise, contrast: peak - pre, at: a / rate };
-  }
-  /* spectral flatness 1–8 kHz: noisy (snare/clap) ≈ high, tonal (guitar/keys) ≈ low */
-  function fft(re, im) {
-    const n = re.length;
-    for (let i = 1, j = 0; i < n; i++) { let bit = n >> 1; for (; j & bit; bit >>= 1) j ^= bit; j ^= bit;
-      if (i < j) { let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; } }
-    for (let len = 2; len <= n; len <<= 1) { const ang = -2 * Math.PI / len, wr = Math.cos(ang), wi = Math.sin(ang);
-      for (let i = 0; i < n; i += len) { let cr = 1, ci = 0;
-        for (let j = 0; j < len / 2; j++) { const a = i + j, b = a + len / 2, tr = re[b] * cr - im[b] * ci, ti = re[b] * ci + im[b] * cr;
-          re[b] = re[a] - tr; im[b] = im[a] - ti; re[a] += tr; im[a] += ti; const nc = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = nc; } } }
-  }
-  function flatnessFn(buf) {
-    const N = 1024, sr = buf.sampleRate, L = buf.getChannelData(0), R = buf.numberOfChannels > 1 ? buf.getChannelData(1) : L;
-    const re = new Float64Array(N), im = new Float64Array(N), w = Float64Array.from({ length: N }, (_, i) => 0.5 - 0.5 * Math.cos(2 * Math.PI * i / N));
-    const k0 = Math.round(1000 * N / sr), k1 = Math.min(N / 2 - 1, Math.round(8000 * N / sr)), cnt = k1 - k0 + 1;
-    return t => { const a = Math.round(t * sr); if (a < 0 || a + N > L.length) return 0;
-      for (let i = 0; i < N; i++) { re[i] = 0.5 * (L[a + i] + R[a + i]) * w[i]; im[i] = 0; } fft(re, im);
-      let lg = 0, ar = 0; for (let k = k0; k <= k1; k++) { const p = re[k] * re[k] + im[k] * im[k] + 1e-15; lg += Math.log(p); ar += p; }
-      return Math.exp(lg / cnt) / (ar / cnt); };
-  }
-
-  /* ---------- the cleaner ---------- */
-  function cleanDrums(r, buf, E, Lv) {
-    const P = r.patterns.inst, nb = r.bars.length, H = {}, before = {};
-    for (const k of LANES) {
-      H[k] = [];
-      P[k].bars.forEach((s, b) => { if (!s) return; const bar = r.bars[b], sd = (bar.end - bar.start) / 16;
-        for (let i = 0; i < 16; i++) if (DIG(s[i])) H[k].push({ b, i, v: +s[i], ...feat(E.env[BAND_OF[k]], E.rate, bar.start + i * sd) }); });
-      before[k] = H[k].length;
-    }
-    const flat = flatnessFn(buf); for (const k of ['snare', 'chank']) H[k].forEach(h => (h.flat = flat(h.at)));
-    /* 1. must pop out of its band, relative to this song's strong hits */
-    for (const k of LANES) {
-      const arr = H[k], C = LCFG[k]; if (!arr.length) continue;
-      const ref = pct(arr.map(h => h.contrast), 0.8), thr = Math.max(C.min + Lv.add, ref - Lv.drop);
-      arr.forEach(h => { h.ref = ref; h.ok = h.contrast >= thr && h.rise >= C.rise + Lv.add / 2; h.vel = clamp(Math.round(9 + (h.contrast - ref) / 2.5), 1, 9); });
-    }
-    /* 2. bleed between instruments */
-    const idx = k => { const m = new Map(); H[k].forEach(h => { if (h.ok) m.set(h.b * 16 + h.i, h); }); return m; };
-    const kickM = idx('kick');
-    const strong = H.snare.filter(h => h.ok && h.contrast >= h.ref - 3).map(h => h.flat), snFlat = strong.length >= 4 ? pct(strong, 0.5) : null;
-    H.snare.forEach(h => { if (!h.ok) return;
-      if (kickM.has(h.b * 16 + h.i) && h.contrast < h.ref - 6) h.ok = false;          // kick click leaking into the snare band
-      if (snFlat != null && h.flat < snFlat * 0.5) h.ok = false; });                   // too tonal: guitar / keys / vocal
-    const snM = idx('snare');
-    for (const k of ['chat', 'ohat']) H[k].forEach(h => { if (h.ok && snM.has(h.b * 16 + h.i) && h.contrast < h.ref - 6) h.ok = false; });   // snare noise in the hat band
-    H.perc.forEach(h => { const key = h.b * 16 + h.i; if (h.ok && (kickM.has(key) || snM.has(key)) && h.contrast < h.ref) h.ok = false; });
-    H.chank.forEach(h => { if (h.ok && snM.has(h.b * 16 + h.i) && snFlat != null && h.flat > snFlat * 0.8) h.ok = false; });       // "stab" that is really the snare
-    /* 3. musical regularity per section */
-    const ranges = (r.sections || []).map(s => s.barRange).filter(x => x && x[1] > x[0]); if (!ranges.length) ranges.push([0, nb]);
-    for (const k of LANES) for (const [b0, b1] of ranges) {
-      const hs = H[k].filter(h => h.ok && h.b >= b0 && h.b < b1); if (!hs.length) continue;
-      const act = new Set(hs.map(h => h.b)).size, cnt = new Array(16).fill(0); hs.forEach(h => cnt[h.i]++);
-      if (['perc', 'chank', 'ohat'].includes(k) && act < Math.max(2, 0.25 * (b1 - b0))) { hs.forEach(h => { if (h.contrast < h.ref) h.ok = false; }); continue; }
-      hs.forEach(h => { if (cnt[h.i] / act >= Lv.frac) return;
-        const fill = (h.b - b0) % 4 === 3 || h.b === b1 - 1;
-        if (!(fill && h.vel >= 6) && h.vel < 8) h.ok = false; });
-    }
-    /* 4. optional lanes must really be part of the song */
-    for (const k of ['perc', 'chank', 'ohat']) { const bars = new Set(H[k].filter(h => h.ok).map(h => h.b)); if (bars.size < 0.08 * nb) H[k].forEach(h => (h.ok = false)); }
-    /* rebuild the bar strings with real velocities */
-    const stats = {};
-    for (const k of LANES) {
-      const rows = Array.from({ length: nb }, () => new Array(16).fill('.')); let kept = 0;
-      H[k].forEach(h => { if (!h.ok) return; kept++; rows[h.b][h.i] = String(h.vel); });
-      P[k].bars = rows.map(a => (a.some(c => c !== '.') ? a.join('') : ''));
-      stats[k] = { before: before[k], kept };
-    }
-    return stats;
-  }
-
-  /* ---------- keep summary & corpus in sync with the cleaned drums ---------- */
-  function patchSummary(r) {
+  function patchCorpus(r, info) {
     const s = r.summary; if (!s || !s.steps) return; const P = r.patterns.inst;
-    for (const k of LANES) {
-      const bars = P[k].bars, c = new Array(16).fill(0), vs = new Array(16).fill(0), vc = new Array(16).fill(0); let act = 0;
-      bars.forEach(str => { if (!str) return; act++; for (let i = 0; i < 16; i++) if (DIG(str[i])) { c[i]++; vs[i] += +str[i]; vc[i]++; } });
-      s.steps[k] = c.map(v => +(act ? v / act : 0).toFixed(2));
-      if (s.vel) s.vel[k] = vs.map((v, i) => (vc[i] ? +(v / vc[i]).toFixed(1) : 0));
-      const f = new Map(), first = new Map();
-      for (let b = 0; b + 1 < bars.length; b += 2) if (bars[b] && bars[b + 1]) {
-        const key = (bars[b] + bars[b + 1]).replace(/[1-9]/g, 'x'); f.set(key, (f.get(key) || 0) + 1); if (!first.has(key)) first.set(key, bars[b] + bars[b + 1]); }
-      let best = null, bc = 0; for (const [kk, v] of f) if (v > bc) { bc = v; best = kk; }
-      if (s.main2) s.main2[k] = best ? first.get(best) : null;
-    }
-    try {
-      const C = JSON.parse(localStorage.getItem('dda-corpus-v2') || '[]'); let changed = false;
-      C.forEach(e => { if (e.file === r.fileName) { e.steps = { ...e.steps, ...s.steps }; if (s.vel) e.vel = { ...e.vel, ...s.vel }; if (s.main2) e.main2 = { ...e.main2, ...s.main2 }; e.drumClean = DC.level; changed = true; } });
-      if (changed) localStorage.setItem('dda-corpus-v2', JSON.stringify(C));
-    } catch (e) {}
+    for (const k of [...DRUMK, 'bass', 'lead']) { const bars = P[k].bars, c = Array(16).fill(0), vs = Array(16).fill(0), vc = Array(16).fill(0); let act = 0;
+      bars.forEach(str => { if (!str) return; act++; for (let i = 0; i < 16; i++) if (DIG(str[i])) { c[i]++; if (+str[i]) { vs[i] += +str[i]; vc[i]++; } } });
+      s.steps[k] = c.map(v => +(act ? v / act : 0).toFixed(2)); if (s.vel && DRUMK.includes(k)) s.vel[k] = vs.map((v, i) => (vc[i] ? +(v / vc[i]).toFixed(1) : 0));
+      if (s.main2) s.main2[k] = pair2(bars, DRUMK.includes(k)); }
+    Object.assign(s, { inst: info.inst, phraseBars: info.L, drumClean: SET.level });
+    try { const C = corpus(); let ch = false;
+      C.forEach(e => { if (e.file === r.fileName) { Object.assign(e, { steps: { ...e.steps, ...s.steps }, vel: { ...e.vel, ...s.vel }, main2: { ...e.main2, ...s.main2 }, inst: s.inst, phraseBars: s.phraseBars, drumClean: s.drumClean }); ch = true; } });
+      if (ch) localStorage.setItem('dda-corpus-v2', JSON.stringify(C)); } catch (e) {}
   }
-
-  /* ---------- wrap the v4 entry point ---------- */
   async function run(r, buf) {
-    const token = {}; DC.cur = { r, buf, token };
-    const P = r.patterns.inst;
-    if (!r._rawDrums) r._rawDrums = Object.fromEntries(LANES.map(k => [k, P[k].bars.slice()]));
-    LANES.forEach(k => (P[k].bars = r._rawDrums[k].slice()));
-    let stats = null;
-    if (DC.level !== 'raw') {
-      let E = DC.envCache.get(buf);
-      if (!E) { E = await envelopes(buf, p => { if (DC.cur.token === token) rep(` · checking drum hits… ${Math.round(p * 100)}%`); }); DC.envCache.set(buf, E); }
-      stats = cleanDrums(r, buf, E, LEV[DC.level]);
-    }
-    patchSummary(r);
-    setTimeout(() => patchSummary(r), 1500);   // the app adds the corpus entry right after analysis – patch it again once it exists
-    if (DC.cur.token !== token) return;
-    rep(stats ? ' · kept ' + LANES.filter(k => stats[k].before).map(k => `${NAMES[k]} ${Math.round(stats[k].kept / stats[k].before * 100)}%`).join(' · ')
-              : ' · raw detector output (no cleanup)');
-    base(r, buf);
+    const tk = V.token = {}, cur = () => V.token === tk && V.r === r;
+    try { await refine(r, buf); } catch (e) { console.warn(e); }
+    if (cur()) { prep(); status(report(r)); $('#v5-sounds').innerHTML = '<p class="dim small">Analysing instruments…</p>'; }
+    const s = await analyzeSounds(r, buf).catch(e => (console.warn(e), null));
+    const info = { inst: { bass: s ? s.classes.bass : 'synth', lead: s ? s.classes.lead : 'synthLead', chords: classifyChords(r, chordMask(r)) }, L: detectLen(r) };
+    if (cur() && s) { V.sounds = s; V.auto.bass = info.inst.bass; V.auto.lead = info.inst.lead; V.dirty = V.sDirty = V.eDirty = true; refresh();
+      info.inst = { bass: inst('bass'), lead: inst('lead'), chords: inst('chords') }; info.L = V.L; }
+    patchCorpus(r, info);
   }
-  window.DDA3.onResult = (r, buf) => { run(r, buf).catch(e => { console.warn(e); base(r, buf); }); };
+  window.DDA3 = { onResult(r, buf) { stopAll(); V.r = r; V.buf = buf; V.sel = 0; V.sounds = null; V.phr = []; status('Refining drums & notes…'); V.eDirty = true; refresh(); run(r, buf); } };
 })();
 </script>
 </body>
