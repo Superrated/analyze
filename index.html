@@ -2210,8 +2210,8 @@ const Render = (() => {
   function playEv(G, e, t, R) {
     const v = e.v != null ? e.v : 0.8;
     switch (e.k) {
-      case 'bass': return subv(G, t, e.m, e.d, v, R.bass, e.from);
-      case 'lead': { const L = inst('lead'); return FN[L] ? FN[L](G, t, e.m, e.d, v, L === 'organ' ? 0.14 : 0.3) : subvS(G, t, e.m, e.d, v, R.lead); }
+      case 'bass': { const B = (window.DDA5.pick || inst)('bass'); return FN[B] ? FN[B](G, t, e.m, e.d, v, e.from) : subv(G, t, e.m, e.d, v, R.bass, e.from); }
+      case 'lead': { const L = (window.DDA5.pick || inst)('lead'); return FN[L] ? FN[L](G, t, e.m, e.d, v, L === 'organ' ? 0.14 : 0.3) : subvS(G, t, e.m, e.d, v, R.lead); }
       case 'chord': { const C = inst('chords'); if (C === 'chank') return chank(G, t, e.ms, v);
         return e.ms.forEach((m, i) => { const tt = t + (C === 'piano' || C === 'epiano' ? i * 0.008 : 0);
           if (FN[C]) FN[C](G, tt, m, e.d, v * 0.85, C === 'organ' ? 0.07 : 0.14); else subvS(G, tt, m, e.d, v, KEYSM[C] || KEYSM.strings); }); }
@@ -2284,7 +2284,7 @@ const Render = (() => {
     else if (k === 'hats') for (let s = 0; s < 32; s += 2) ev.push({ t: s * sd, k: s % 4 === 2 ? 'ohat' : 'chat', v: 0.8 });
     playEvents(ev, 32 * sd, false, null);
   }
-
+window.DDA5 = { V, inst, FN, O, F, route, mtof, actx, stopAll, playEvents, rerender: () => { V.dirty = V.sDirty = V.eDirty = true; refresh(); } };
   /* ======================= SOUND ANALYSIS ======================= */
   function drumTimes(r, lane, excl, max = 50) {
     const P = r.patterns.inst, out = [];
@@ -2670,6 +2670,194 @@ const Render = (() => {
     patchCorpus(r, info);
   }
   window.DDA3 = { onResult(r, buf) { stopAll(); V.r = r; V.buf = buf; V.sel = 0; V.sounds = null; V.phr = []; status('Refining drums & notes…'); V.eDirty = true; refresh(); run(r, buf); } };
+})();
+</script>
+  <!-- ===================== v5.1: SOUND MATCH – fit VA and FM patches to the real sounds ===================== -->
+<script>
+'use strict';
+(() => {
+  const D5 = window.DDA5; if (!D5) { console.warn('v5.1: add the window.DDA5 line to the v5 block first'); return; }
+  const $ = s => document.querySelector(s), H = 12, FLOOR = -40, NOTE = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+  const clamp = (x, a, b) => (x < a ? a : x > b ? b : x), db = v => 20 * Math.log10(v + 1e-12);
+  const rnd = (a, b) => a + Math.random() * (b - a), lg = (a, b) => Math.exp(rnd(Math.log(a), Math.log(b)));
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const fmt = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`, nn = m => NOTE[((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1);
+  const ms = s => Math.round(s * 1000) + ' ms', pc = v => Math.round(v * 100) + '%';
+  const M = { on: localStorage.getItem('dda-match') !== '0', bass: null, lead: null, ex: { bass: 0, lead: 0 }, last: undefined, force: null };
+
+  /* ---------- predicted spectra ---------- */
+  const fact = [1]; for (let i = 1; i < 50; i++) fact[i] = fact[i - 1] * i;
+  const besselJ = (k, x) => { let s = 0; for (let m = 0; m < 30; m++) s += (m % 2 ? -1 : 1) * Math.pow(x / 2, 2 * m + k) / (fact[m] * fact[m + k]); return s; };
+  const BJ = Array.from({ length: 17 }, (_, k) => Float32Array.from({ length: 601 }, (_, i) => besselJ(k, i * 0.02)));
+  const Jt = (k, x) => { const p = clamp(x, 0, 11.98) / 0.02, i = p | 0, f = p - i; return BJ[k][i] * (1 - f) + BJ[k][i + 1] * f; };
+  const lp2 = (f, fc, q) => { const x = f / fc; return 1 / Math.sqrt((1 - x * x) ** 2 + (x / q) ** 2); };
+  const wavg = tau => tau / 0.18 * (Math.exp(-0.02 / tau) - Math.exp(-0.2 / tau));      // mean envelope over the analysis window (20–200 ms)
+  function vaSpec(p, f0, fc) { const a = [];
+    for (let n = 1; n <= H; n++) { let m = p.saw / n + (n % 2 ? p.sq / n + p.tri / (n * n) : 0) + (n === 1 ? p.sin : 0);
+      a.push(m * lp2(n * f0, fc, p.q) * (p.s24 ? lp2(n * f0, fc, 0.707) : 1)); } return a; }
+  function fmSpec(p, f0, I) { const a = new Array(H).fill(0);
+    for (let k = -16; k <= 16; k++) { const j = Math.abs(1 + k * p.r); if (j >= 1 && j <= H) a[j - 1] += Math.abs(Jt(Math.abs(k), I)); }
+    return p.cut < 15000 ? a.map((v, i) => v * lp2((i + 1) * f0, p.cut, 0.707)) : a; }
+  const vaAt = (p, f0, t) => vaSpec(p, f0, Math.min(18000, p.cut * (1 + p.env * (t == null ? wavg(p.tf) : Math.exp(-t / p.tf)))));
+  const fmAt = (p, f0, t) => fmSpec(p, f0, p.isus + (p.ipk - p.isus) * (t == null ? wavg(p.ti) : Math.exp(-t / p.ti)));
+  const rel = a => a.map(v => Math.max(FLOOR, db(v / (a[0] || 1e-9))));
+  const bright = a => 10 * Math.log10((a[2] ** 2 + a[3] ** 2 + a[4] ** 2 + a[5] ** 2 + 1e-12) / (a[0] ** 2 + a[1] ** 2 + 1e-12));
+
+  /* ---------- fitting ---------- */
+  function err(pred, A, pluck) {
+    const P = rel(pred); let e = 0, w = 0;
+    for (let n = 2; n <= H; n++) { const t = A.harm[n - 1]; if (t == null) continue; const ww = n <= 6 ? 1 : 0.5; e += ww * (P[n - 1] - Math.max(FLOOR, t)) ** 2; w += ww; }
+    e = w ? e / w : 0; if (A.pluckDb) e += 0.3 * (pluck - A.pluckDb) ** 2; return e;
+  }
+  const evalVA = (p, A) => err(vaAt(p, A.f0med), A, bright(vaAt(p, A.f0med, 0.015)) - bright(vaAt(p, A.f0med, 0.3)));
+  const evalFM = (p, A) => err(fmAt(p, A.f0med), A, bright(fmAt(p, A.f0med, 0.015)) - bright(fmAt(p, A.f0med, 0.3)));
+  function search(A, gen, mut, ev) {
+    let best = null, be = Infinity;
+    for (let i = 0; i < 2500; i++) { const p = gen(), e = ev(p, A); if (e < be) { be = e; best = p; } }
+    for (let i = 0; i < 2500; i++) { const p = mut({ ...best }, 1 - i / 2500), e = ev(p, A); if (e < be) { be = e; best = p; } }
+    return { p: best, rms: Math.sqrt(be) };
+  }
+  const fitVA = A => { const f0 = A.f0med;
+    return search(A, () => ({ saw: Math.random(), sq: Math.random() < 0.5 ? Math.random() : 0, tri: Math.random() < 0.3 ? Math.random() : 0, sin: Math.random() < 0.3 ? Math.random() : 0,
+      q: lg(0.5, 8), s24: Math.random() < 0.6, cut: lg(f0 * 1.2, Math.min(15000, f0 * 60)), env: Math.random() < 0.4 ? 0 : lg(0.2, 8), tf: lg(0.02, 1) }),
+    (p, s) => { const k = ['saw', 'sq', 'tri', 'sin', 'q', 'cut', 'env', 'tf', 's24'][Math.random() * 9 | 0];
+      if (k === 's24') p.s24 = !p.s24; else if (['q', 'cut', 'env', 'tf'].includes(k)) p[k] = p[k] * Math.exp((Math.random() - 0.5) * 1.6 * s) + (k === 'env' && Math.random() < 0.05 ? 0.1 : 0);
+      else p[k] = clamp(p[k] + (Math.random() - 0.5) * 0.6 * s, 0, 1);
+      p.q = clamp(p.q, 0.5, 12); p.cut = clamp(p.cut, 40, 16000); p.env = clamp(p.env, 0, 12); p.tf = clamp(p.tf, 0.01, 2); if (p.saw + p.sq + p.tri + p.sin < 0.05) p.saw = 0.5; return p; }, evalVA); };
+  const RATIOS = [1, 2, 3, 4, 5, 6, 7];
+  const fitFM = A => { const f0 = A.f0med;
+    return search(A, () => { const isus = rnd(0, 6); return { r: RATIOS[Math.random() * 7 | 0], isus, ipk: isus + rnd(0, 5), ti: lg(0.02, 1), cut: Math.random() < 0.5 ? 20000 : lg(f0 * 2, 15000) }; },
+    (p, s) => { const k = ['r', 'isus', 'ipk', 'ti', 'cut'][Math.random() * 5 | 0];
+      if (k === 'r') p.r = RATIOS[Math.random() * 7 | 0]; else if (k === 'ti' || k === 'cut') p[k] = p[k] * Math.exp((Math.random() - 0.5) * 1.6 * s); else p[k] += (Math.random() - 0.5) * 3 * s;
+      p.isus = clamp(p.isus, 0, 10); p.ipk = clamp(p.ipk, p.isus, 11.5); p.ti = clamp(p.ti, 0.01, 2); p.cut = clamp(p.cut, 60, 20000); return p; }, evalFM); };
+  function fitEnv(A) {
+    const c = A.curve, dt = A.dt; let pi = 0, pv = -1e9;
+    c.forEach((v, i) => { if (v != null && v > pv && i * dt < 0.25) { pv = v; pi = i; } });
+    let best = { d: 0.3, s: 0.7 }, be = Infinity;
+    for (let lt = Math.log(0.02); lt <= Math.log(3); lt += 0.08) for (let s = 0; s <= 1.001; s += 0.025) {
+      const tau = Math.exp(lt); let e = 0, n = 0;
+      for (let i = pi; i < c.length && (i - pi) * dt <= 0.45; i++) { if (c[i] == null) break;
+        const p = 20 * Math.log10(s + (1 - s) * Math.exp(-(i - pi) * dt / tau) + 1e-6); e += (Math.max(-40, p) - Math.max(-40, c[i] - pv)) ** 2; n++; }
+      if (n >= 3 && e / n < be) { be = e / n; best = { d: tau, s }; } }
+    return { a: A.attackMs != null && A.attackMs >= 30 ? clamp(A.attackMs / 1000, 0.01, 0.5) : 0.003, d: best.d, s: best.s };
+  }
+  function build(k, A) {
+    const va = fitVA(A), fm = fitFM(A), E = fitEnv(A), tgt = k === 'bass' ? 0.5 : 0.24, L = a => Math.sqrt(a.reduce((s, v) => s + v * v, 0)) || 0.1;
+    const base = { a: E.a, d: E.d, s: E.s, rel: k === 'bass' ? 0.05 : 0.12, uni: A.width > 0.18 ? Math.round(clamp(6 + 40 * A.width, 6, 25)) : 0, glide: k === 'bass' };
+    return { A, E, rva: va.rms, rfm: fm.rms, use: fm.rms < va.rms * 0.85 ? 'fm' : 'va',
+      va: { type: 'va', ...va.p, ...base, lvl: Math.min(tgt * 4, tgt / L(vaAt(va.p, A.f0med))) },
+      fm: { type: 'fm', ...fm.p, ...base, lvl: Math.min(tgt * 4, tgt / L(fmAt(fm.p, A.f0med))) } };
+  }
+
+  /* ---------- playback of the fitted patches ---------- */
+  const ampEnv = (G, t, P, end, pk) => { const g = G.ctx.createGain(), p = g.gain; p.setValueAtTime(0, t); p.linearRampToValueAtTime(pk, t + P.a);
+    p.setTargetAtTime(pk * P.s, t + P.a, Math.max(0.005, P.d)); p.setTargetAtTime(0, Math.max(end, t + P.a + 0.005), Math.max(0.005, P.rel / 3)); return g; };
+  function vaChain(G, t, m, d, v, P, det, pan, sc, k, from) {
+    const ctx = G.ctx, f = D5.mtof(m), end = t + Math.max(d, P.a + 0.01), stop = end + P.rel * 3 + 0.1, top = Math.min(18000, P.cut * (1 + P.env * (0.6 + 0.4 * v)));
+    const flt = [P.q, ...(P.s24 ? [0.707] : [])].map(q => { const x = D5.F(G, 'lowpass', P.cut, q); x.frequency.setValueAtTime(top, t); x.frequency.setTargetAtTime(P.cut, t + 0.002, Math.max(0.005, P.tf)); return x; });
+    for (let i = 1; i < flt.length; i++) flt[i - 1].connect(flt[i]);
+    const g = ampEnv(G, t, P, end, P.lvl * sc * (0.35 + 0.65 * v)); flt[flt.length - 1].connect(g);
+    const gl = from != null && P.glide;
+    [['sawtooth', P.saw / 0.64], ['square', P.sq / 1.27], ['triangle', P.tri / 0.81], ['sine', P.sin]].forEach(([type, gn]) => { if (gn < 0.02) return;
+      const o = D5.O(G, type, gl ? D5.mtof(from) : f, t, stop, det); if (gl) o.frequency.exponentialRampToValueAtTime(f, t + 0.05);
+      const gg = ctx.createGain(); gg.gain.value = gn; o.connect(gg); gg.connect(flt[0]); });
+    D5.route(G, g, G.music, k === 'lead' ? 0.2 : 0, k === 'lead' ? 0.12 : 0, pan);
+  }
+  function fmChain(G, t, m, d, v, P, det, pan, sc, k) {
+    const ctx = G.ctx, f = D5.mtof(m), fmod = f * P.r, end = t + Math.max(d, P.a + 0.01), stop = end + P.rel * 3 + 0.1;
+    const car = D5.O(G, 'sine', f, t, stop, det), mod = D5.O(G, 'sine', fmod, t, stop, det), mg = ctx.createGain();
+    mg.gain.setValueAtTime(P.ipk * (0.6 + 0.4 * v) * fmod, t); mg.gain.setTargetAtTime(P.isus * fmod, t + 0.002, Math.max(0.005, P.ti)); mod.connect(mg); mg.connect(car.frequency);
+    let src = car; if (P.cut < 15000) { const x = D5.F(G, 'lowpass', P.cut, 0.707); car.connect(x); src = x; }
+    const g = ampEnv(G, t, P, end, P.lvl * sc * (0.35 + 0.65 * v)); src.connect(g); D5.route(G, g, G.music, k === 'lead' ? 0.2 : 0, k === 'lead' ? 0.12 : 0, pan);
+  }
+  function playPatch(G, t, m, d, v, P, k, from) {
+    const ch = P.type === 'va' ? vaChain : fmChain;
+    if (P.uni) { ch(G, t, m, d, v, P, -P.uni, -0.5, 0.7, k, from); ch(G, t, m, d, v, P, P.uni, 0.5, 0.7, k, from); } else ch(G, t, m, d, v, P, 0, 0, 1, k, from);
+  }
+  const patchOf = k => M[k] && M[k][M[k].use];
+  D5.pick = k => ((k === 'bass' || k === 'lead') && M[k] && (M.force === k || (M.on && D5.V.voices[k] === 'auto')) ? 'match_' + k : D5.inst(k));
+  D5.FN.match_bass = (G, t, m, d, v, from) => playPatch(G, t, m, d, v, patchOf('bass'), 'bass', from);
+  D5.FN.match_lead = (G, t, m, d, v) => playPatch(G, t, m, d, v, patchOf('lead'), 'lead');
+
+  /* ---------- UI ---------- */
+  $('.tab[data-tab="sound"] .res').insertAdjacentHTML('beforeend', `<section class="card"><h2>Sound match · VA / FM</h2>
+    <p class="small dim">Fits a virtual-analog patch (oscillator mix → 12/24 dB low-pass with envelope → amp envelope) and a 2-operator FM patch to the harmonics, brightness movement and envelope of the real notes. Judge with A/B – the original plays from the full mix.</p>
+    <label class="small dim"><input type="checkbox" id="m-on"${M.on ? ' checked' : ''}> instruments set to “auto” play the matched patches</label>
+    <div id="m-box"><p class="small dim">Waiting for the sound analysis…</p></div></section>`);
+  const vis = () => !$('.tab[data-tab="sound"]').hidden;
+  const examples = k => { const r = D5.V.r; if (!r) return []; return (k === 'bass' ? r.bass.notes : r.melody.notes).filter(n => n.dur >= 0.18 && n.dur <= 1.5).sort((a, b) => b.dur - a.dur).slice(0, 8); };
+  const round = P => Object.fromEntries(Object.entries(P).map(([k, v]) => [k, typeof v === 'number' ? +v.toPrecision(3) : v]));
+  function describe(P) {
+    const amp = `amp A ${ms(P.a)} · decay τ ${ms(P.d)} · sustain ${pc(P.s)}${P.uni ? ` · unison ±${P.uni} ct` : ''}`;
+    if (P.type === 'fm') return `FM 2-op · ratio 1:${P.r} · index ${P.ipk.toFixed(1)} → ${P.isus.toFixed(1)} (τ ${ms(P.ti)})${P.cut < 15000 ? ` · low-pass ${Math.round(P.cut)} Hz` : ''} · ${amp}`;
+    const tot = P.saw + P.sq + P.tri + P.sin, mix = [['saw', P.saw], ['square', P.sq], ['triangle', P.tri], ['sine', P.sin]].filter(([, w]) => w / tot > 0.05).map(([n, w]) => `${n} ${pc(w / tot)}`).join(' + ');
+    return `VA · ${mix} → ${P.s24 ? 24 : 12} dB low-pass ${Math.round(P.cut)} Hz, res ${P.q.toFixed(1)}${P.env > 0.05 ? ` · filter env +${P.env.toFixed(1)}× (τ ${ms(P.tf)})` : ''} · ${amp}`;
+  }
+  function setup(cv, h) { const dpr = Math.min(window.devicePixelRatio || 1, 2), w = cv.clientWidth || 300; cv.width = w * dpr; cv.height = h * dpr; cv.style.height = h + 'px';
+    const ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); return { ctx, w, h }; }
+  function drawH(cv, R) {
+    const { ctx, w, h } = setup(cv, 130), bw = w / H, Y = d => 6 + clamp(-d / 48, 0, 1) * (h - 22), A = R.A;
+    ctx.font = '9px system-ui';
+    A.harm.forEach((d, i) => { if (d == null) return; ctx.fillStyle = '#ff4fa399'; ctx.fillRect(i * bw + bw * 0.2, Y(d), bw * 0.6, h - 16 - Y(d)); ctx.fillStyle = '#a99bc2'; ctx.fillText(i + 1, i * bw + bw * 0.35, h - 4); });
+    [[rel(vaAt(R.va, A.f0med)), '#fff'], [rel(fmAt(R.fm, A.f0med)), '#4fd1ff']].forEach(([a, col]) => { ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.beginPath();
+      a.forEach((d, i) => { const x = i * bw + bw / 2; i ? ctx.lineTo(x, Y(d)) : ctx.moveTo(x, Y(d)); }); ctx.stroke(); });
+  }
+  function drawE(cv, R) {
+    const { ctx, w, h } = setup(cv, 130), A = R.A, P = R[R.use], X = t => t / 0.5 * w, Y = d => 6 + clamp(-d / 40, 0, 1) * (h - 18);
+    ctx.font = '9px system-ui'; [-6, -20].forEach(d => { ctx.fillStyle = '#ffffff1c'; ctx.fillRect(0, Y(d), w, 1); ctx.fillStyle = '#a99bc2'; ctx.fillText(d + ' dB', 2, Y(d) - 2); });
+    ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2; ctx.beginPath(); let first = true;
+    A.curve.forEach((d, i) => { if (d == null) return; const x = X(i * A.dt); if (x > w) return; first ? ctx.moveTo(x, Y(d)) : ctx.lineTo(x, Y(d)); first = false; }); ctx.stroke();
+    ctx.strokeStyle = '#fff'; ctx.setLineDash([4, 3]); ctx.beginPath();
+    for (let x = 0; x <= w; x += 2) { const t = x / w * 0.5, lv = t < P.a ? t / P.a : P.s + (1 - P.s) * Math.exp(-(t - P.a) / P.d); x ? ctx.lineTo(x, Y(20 * Math.log10(lv + 1e-6))) : ctx.moveTo(x, Y(-40)); }
+    ctx.stroke(); ctx.setLineDash([]);
+  }
+  function render() {
+    const box = $('#m-box'); if (!box) return;
+    if (!M.bass && !M.lead) { box.innerHTML = `<p class="small dim">${D5.V.sounds ? 'Not enough clear notes to fit a patch.' : 'Waiting for the sound analysis…'}</p>`; return; }
+    box.innerHTML = ['bass', 'lead'].map(k => { const R = M[k], name = k === 'bass' ? 'Bass' : 'Lead / melody';
+      if (!R) return `<div class="pcard"><b>${name}</b><p class="small dim">Not enough clear notes to fit.</p></div>`;
+      const P = R[R.use], ex = examples(k), n = ex[M.ex[k] % (ex.length || 1)];
+      return `<div class="pcard"><div class="hd"><b>${name}</b><span class="conf">${R.use.toUpperCase()} · ±${(R.use === 'va' ? R.rva : R.rfm).toFixed(1)} dB</span><small class="dim">VA ±${R.rva.toFixed(1)} · FM ±${R.rfm.toFixed(1)} dB</small><span class="sp"></span>
+        <button data-m="ab" data-k="${k}">A/B</button><button data-m="orig" data-k="${k}">▶︎ original</button><button data-m="play" data-k="${k}">▶︎ matched</button><button data-m="next" data-k="${k}">next note</button></div>
+        <div class="chips"><button data-m="va" data-k="${k}" class="${R.use === 'va' ? 'on' : ''}">VA</button><button data-m="fm" data-k="${k}" class="${R.use === 'fm' ? 'on' : ''}">FM</button><button data-m="copy" data-k="${k}">copy patch</button></div>
+        <p class="small">${esc(describe(P))}${n ? ` · example ${nn(n.midi)} at ${fmt(n.time)} (${ms(n.dur)})` : ''}</p>
+        <div class="two"><div><small class="dim">harmonics · bars = song · white = VA · cyan = FM</small><canvas id="m-h-${k}"></canvas></div>
+        <div><small class="dim">note envelope · yellow = song · dashed = fitted</small><canvas id="m-e-${k}"></canvas></div></div>
+        <div class="recipe">${esc(JSON.stringify(round(P)))}</div></div>`; }).join('');
+    if (vis()) ['bass', 'lead'].forEach(k => { if (M[k]) { drawH($(`#m-h-${k}`), M[k]); drawE($(`#m-e-${k}`), M[k]); } });
+  }
+
+  /* ---------- actions ---------- */
+  async function copy(t, btn) {
+    try { await navigator.clipboard.writeText(t); } catch (e) { const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch (_) {} ta.remove(); }
+    const o = btn.textContent; btn.textContent = '✓'; setTimeout(() => (btn.textContent = o), 900);
+  }
+  function playOrigNote(n) { D5.stopAll(); const ctx = D5.actx(); if (ctx.resume) ctx.resume(); const s = ctx.createBufferSource(); s.buffer = D5.V.buf; s.connect(ctx.destination); s.start(ctx.currentTime + 0.05, Math.max(0, n.time - 0.03), n.dur + 0.15); }
+  function playMatched(k, n) { M.force = k; try { D5.playEvents([{ t: 0, k, m: n.midi, d: n.dur, v: 0.85 }], n.dur + 0.8, false, null); } finally { M.force = null; } }
+  document.addEventListener('click', e => {
+    const b = e.target.closest('button[data-m]');
+    if (!b) { const t = e.target.closest('button[data-tab]'); if (t && t.dataset.tab === 'sound') setTimeout(render, 0); return; }
+    const a = b.dataset.m, k = b.dataset.k, R = M[k]; if (!R) return;
+    const ex = examples(k), n = ex[M.ex[k] % (ex.length || 1)];
+    if (a === 'va' || a === 'fm') { R.use = a; render(); D5.rerender(); }
+    else if (a === 'next') { M.ex[k]++; render(); }
+    else if (a === 'copy') copy(JSON.stringify(round(R[R.use]), null, 1), b);
+    else if (!n) return;
+    else if (a === 'orig') playOrigNote(n);
+    else if (a === 'play') playMatched(k, n);
+    else if (a === 'ab') { playOrigNote(n); setTimeout(() => playMatched(k, n), (n.dur + 0.4) * 1000); }
+  });
+  $('#m-on').addEventListener('change', e => { M.on = e.target.checked; localStorage.setItem('dda-match', M.on ? '1' : '0'); });
+  window.addEventListener('resize', () => setTimeout(render, 300));
+
+  /* ---------- fit whenever v5 finishes a sound analysis ---------- */
+  setInterval(() => {
+    const s = D5.V.sounds; if (s === M.last) return;
+    M.last = s; M.bass = M.lead = null; M.ex = { bass: 0, lead: 0 }; render(); if (!s) return;
+    setTimeout(() => { if (D5.V.sounds !== s) return;
+      for (const k of ['bass', 'lead']) if (s[k] && s[k].f0med && s[k].harm) { try { M[k] = build(k, s[k]); } catch (er) { console.warn(er); } }
+      render(); D5.rerender(); }, 30);
+  }, 400);
 })();
 </script>
 </body>
