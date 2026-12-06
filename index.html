@@ -2884,5 +2884,42 @@ window.DDA5 = { V, inst, FN, O, F, route, mtof, actx, stopAll, playEvents, reren
   show();
 })();
 </script>
+  <!-- ===================== v6.1: main patterns only + tidy Engine tab ===================== -->
+<style>
+#v5-list:not(.all) .pcard:nth-child(n+2){display:none}
+#v6-card .tbl{table-layout:fixed}#v6-card .tbl td{vertical-align:top;overflow-wrap:anywhere}
+#v6-card .tbl td:first-child{width:56px}#v6-card .tbl td:nth-child(2){width:46px}
+.pcard .hd .conf,.recipe{overflow-wrap:anywhere}
+.tabs{overflow-x:auto}.tabs button{flex:1 0 auto;padding:8px 10px}
+</style>
+<script>
+'use strict';
+(() => {
+  const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+  /* Patterns tab: main pattern per instrument, variations on request */
+  const info = $('#v5-inst-info');
+  if (info) {
+    info.insertAdjacentHTML('afterend', '<label class="small dim"><input type="checkbox" id="v6-all"> also show variations</label>');
+    $('#v6-all').addEventListener('change', e => { $('#v5-list').classList.toggle('all', e.target.checked); const on = $('#v5-inst button.on'); if (on) on.click(); });
+  }
+
+  /* Engine tab: hide what the Dasco card already shows, keep one main pattern per voice in the corpus part */
+  const box = $('#v5-eng'), HIDE = new Set(['Set up', 'Patterns', 'Feel & sound']);
+  function tidy() {
+    const first = box.querySelector('section.card'); if (!first) return;
+    const h2 = first.querySelector('h2'); if (h2 && h2.textContent.startsWith('This track')) h2.textContent = 'Song structure & engine gaps';
+    let hide = false;
+    [...first.children].forEach(el => { if (el.tagName === 'H3') hide = HIDE.has(el.textContent.trim()); if (el.tagName === 'H3' || el.classList.contains('pcard')) el.style.display = hide ? 'none' : ''; });
+    box.querySelectorAll('.pcard').forEach(pc => {
+      const btn = pc.querySelector('button[data-copy]'), rec = pc.querySelector('.recipe'); if (!btn || !rec || !/^\/\/ \w+\n'/m.test(btn.dataset.copy)) return;
+      const lines = btn.dataset.copy.split('\n'), keep = lines.filter((l, i) => l.startsWith('//') || (i > 0 && lines[i - 1].startsWith('//')));
+      btn.dataset.copy = keep.join('\n'); rec.innerHTML = keep.map(esc).join('<br>');
+      const p = pc.querySelector('p'); if (p) p.textContent = 'Main 2-bar pattern per voice in this style (×n = tracks using it).';
+    });
+  }
+  if (box) { new MutationObserver(tidy).observe(box, { childList: true }); tidy(); }
+})();
+</script>
 </body>
 </html>
