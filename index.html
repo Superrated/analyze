@@ -5,37 +5,43 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#120a1f">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>Disco Dasco · Song Analyzer</title>
+<title>Disco Dasco · Song Analyzer v2</title>
 <style>
 :root{--bg:#120a1f;--card:#1d1230;--ink:#f3eaff;--dim:#a99bc2;--acc:#ff4fa3;--acc2:#4fd1ff}
 *{box-sizing:border-box}
-body{margin:0;background:radial-gradient(circle at 20% 0,#2a1150,var(--bg) 60%);color:var(--ink);
+body{margin:0;background:radial-gradient(circle at 20% 0,#2a1150,var(--bg) 60%) fixed;color:var(--ink);
   font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding-bottom:env(safe-area-inset-bottom);min-height:100vh}
-header{padding:16px 16px 4px}
+header{padding:16px 16px 0}
 h1{margin:0;font-size:22px}h1 span{color:var(--dim);font-weight:400}
 h2{margin:0 0 10px;font-size:16px;color:var(--acc)}
+.h3,h3{margin:12px 0 4px;font-size:14px}
 main{max-width:1100px;margin:0 auto;padding:8px}
 .card{background:var(--card);border-radius:16px;padding:14px;margin:10px 0;box-shadow:0 4px 20px #0005}
-.drop{display:flex;flex-direction:column;align-items:center;gap:4px;padding:28px 12px;border:2px dashed #5b3f86;
-  border-radius:14px;cursor:pointer;text-align:center}
+.drop{display:flex;flex-direction:column;align-items:center;gap:4px;padding:24px 12px;border:2px dashed #5b3f86;border-radius:14px;cursor:pointer;text-align:center}
 .drop.over{border-color:var(--acc);background:#ff4fa311}
-.drop small{color:var(--dim)}
-.opts{display:flex;flex-wrap:wrap;gap:14px;margin-top:12px;color:var(--dim)}
+.drop small,.dim{color:var(--dim)}
+.small{font-size:12px}
+.opts{display:flex;flex-wrap:wrap;gap:12px;margin-top:12px;color:var(--dim);font-size:14px;align-items:center}
 select,button{font:inherit;color:var(--ink);background:#2c1c48;border:1px solid #4a3470;border-radius:10px;padding:8px 12px}
 button{cursor:pointer}button:active{transform:scale(.97)}
-button.big{font-size:22px;width:56px;height:56px;border-radius:50%;background:var(--acc);border:none}
 .bar{height:10px;background:#2c1c48;border-radius:6px;overflow:hidden;margin-top:12px}
 #progress-fill{height:100%;width:0;background:linear-gradient(90deg,var(--acc),var(--acc2));transition:width .2s}
-#progress-text{color:var(--dim);margin:6px 0 0}
+#progress-text{color:var(--dim);margin:6px 0 0;font-size:13px}
 .error{color:#ff7b7b;white-space:pre-wrap;font-size:12px}
-.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+.sticky{position:sticky;top:0;z-index:5;background:#120a1fee;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);padding:6px 0}
+.tabs{display:flex;gap:6px}
+.tabs button{flex:1;padding:8px 4px;font-size:14px}
+.tabs button.on,.seg button.on,.stem-toggles button.on{background:var(--acc);border-color:var(--acc)}
+.mini{display:flex;align-items:center;gap:10px;margin-top:6px;flex-wrap:wrap}
+.play{width:44px;height:44px;border-radius:50%;background:var(--acc);border:none;font-size:18px;padding:0}
+#time{font-variant-numeric:tabular-nums;font-size:13px}
+.now{color:var(--dim);font-size:12px}
+.seg{display:flex;border-radius:10px;overflow:hidden}.seg button{border-radius:0;padding:6px 10px;font-size:13px}
+.empty{color:var(--dim);text-align:center;padding:30px 10px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}
 .tile{background:#2a1a44;border-radius:12px;padding:10px}
-.tile b{display:block;font-size:20px}.tile span{color:var(--dim);font-size:12px}
-.player{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-#time{font-variant-numeric:tabular-nums;min-width:90px}
-.seg{display:flex;border-radius:10px;overflow:hidden}.seg button{border-radius:0}
-.seg button.on,.stem-toggles button.on{background:var(--acc);border-color:var(--acc)}
-.stem-toggles{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.tile b{display:block;font-size:19px}.tile span{color:var(--dim);font-size:12px}
+.stem-toggles{display:flex;gap:8px;flex-wrap:wrap}
 .cv-wrap{position:relative;width:100%}
 canvas{display:block;width:100%;border-radius:10px;background:#0c0716}
 .ph{position:absolute;top:0;bottom:0;width:2px;background:#fff;left:0;pointer-events:none;opacity:.85}
@@ -47,129 +53,144 @@ canvas{display:block;width:100%;border-radius:10px;background:#0c0716}
 .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--dim);margin-top:6px}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px}
 .grid16{display:grid;grid-template-columns:52px repeat(16,1fr);gap:3px;font-size:11px;margin:8px 0}
-.grid16 .lbl{color:var(--dim);align-self:center}
-.grid16 .c{aspect-ratio:1;border-radius:4px;background:#2c1c48;position:relative}
-.grid16 .c.beat{outline:1px solid #ffffff22}
+.grid16.nolbl{grid-template-columns:repeat(16,1fr);margin:2px 0;gap:2px}
+.grid16 .lbl{color:var(--dim);align-self:center;white-space:nowrap;overflow:hidden;font-size:11px}
+.grid16 .c{aspect-ratio:1;border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;color:#fff;overflow:hidden;min-width:0}
+.grid16.nolbl .c{aspect-ratio:auto;height:18px}
+.grid16 .c.beat{outline:1px solid #ffffff2a}
 .mono{font-family:ui-monospace,Menlo,monospace;font-size:12px;word-break:break-all}
 .tags{display:flex;gap:6px;flex-wrap:wrap}.tag{background:#3a2560;border-radius:20px;padding:2px 10px;font-size:12px}
-.buttons{display:flex;gap:8px;flex-wrap:wrap}
+.buttons{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.map{display:flex;gap:4px}
+.map-lbl{flex:none;width:40px;padding-top:16px;font-size:10px;color:var(--dim)}
+.map-lbl div{height:18px;line-height:16px;white-space:nowrap}
+.map .cv-wrap{flex:1;min-width:0}
+.bar-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.bar-head button{padding:5px 10px;font-size:13px}
+.pat{display:flex;align-items:center;gap:8px;padding:4px 0}
+.pid{width:24px;height:24px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-weight:700;color:#0c0716;flex:none;font-size:12px}
+.pat .mid{flex:1;min-width:0}
+.pat code{font-size:10px;color:var(--dim);word-break:break-all;font-family:ui-monospace,Menlo,monospace}
+.pat .cnt{font-size:12px;color:var(--dim);min-width:30px;text-align:right}
+.pat button{padding:3px 8px;font-size:12px}
+.inst{border-top:1px solid #ffffff14;padding-top:8px;margin-top:8px}
+.inst h3{margin:0 0 4px}
+.tbl{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px}
+.tbl td,.tbl th{padding:4px 6px;text-align:left;border-bottom:1px solid #ffffff14}
+.tbl th{color:var(--dim);font-weight:500}
+.copyline{display:flex;gap:8px;align-items:center;margin:4px 0}
+.copyline .l2{width:84px;flex:none;color:var(--dim);font-size:12px}
+.copyline code{flex:1;font-size:11px;word-break:break-all;font-family:ui-monospace,Menlo,monospace}
+.copyline button,.inst h3 button{padding:3px 8px;font-size:12px}
 </style>
 </head>
 <body>
-<header>
-  <h1>🪩 Disco Dasco <span>Song Analyzer</span></h1>
-</header>
-
+<header><h1>🪩 Disco Dasco <span>Song Analyzer v2</span></h1></header>
 <main>
   <section class="card" id="input-card">
     <label class="drop" id="drop">
-      <input type="file" id="file" accept="audio/*,.mp3,.wav" hidden>
-      <strong>Tap to choose an MP3 / WAV</strong>
-      <small>or drop a file here · everything runs on your device</small>
+      <input type="file" id="file" accept="audio/*,.mp3,.wav,.m4a,.aac,.flac,.ogg" multiple hidden>
+      <strong>Tap to choose MP3 / WAV files</strong>
+      <small>one song = full analysis · several songs = batch into the corpus · nothing leaves your device</small>
     </label>
     <div class="opts">
-      <label><input type="checkbox" id="opt-stems" checked> Render stem audio</label>
-      <label>Max length
-        <select id="opt-max">
-          <option value="240">4 min</option>
-          <option value="420" selected>7 min</option>
-          <option value="600">10 min</option>
-        </select>
-      </label>
+      <label>Style <select id="opt-style">
+        <option value="disco">Disco</option><option value="space">Space disco</option><option value="french">French house</option>
+        <option value="discohouse">Disco house</option><option value="other">Other</option></select></label>
+      <label><input type="checkbox" id="opt-auto" checked> Add to corpus</label>
+      <label><input type="checkbox" id="opt-stems" checked> Stem audio</label>
+      <label>Max <select id="opt-max"><option value="240">4 min</option><option value="420" selected>7 min</option><option value="600">10 min</option></select></label>
     </div>
-    <div id="progress" hidden>
-      <div class="bar"><div id="progress-fill"></div></div>
-      <p id="progress-text"></p>
-    </div>
+    <div id="progress" hidden><div class="bar"><div id="progress-fill"></div></div><p id="progress-text"></p></div>
     <p id="error" class="error" hidden></p>
   </section>
+  <input type="file" id="corpus-import" accept=".json,application/json" hidden>
 
-  <div id="results" hidden>
-    <section class="card" id="summary"></section>
-
-    <section class="card">
-      <h2>Player &amp; stems</h2>
-      <div class="player">
-        <button id="btn-play" class="big">▶︎</button>
-        <span id="time">0:00</span>
-        <div class="seg" id="mode">
-          <button data-mode="mix" class="on">Original</button>
-          <button data-mode="stems">Stems</button>
-        </div>
-      </div>
-      <div class="stem-toggles" id="stem-toggles"></div>
-    </section>
-
-    <section class="card">
-      <h2>Structure</h2>
-      <div class="cv-wrap"><canvas id="cv-structure" class="seek"></canvas><div class="ph"></div></div>
-      <div id="sections" class="list"></div>
-    </section>
-
-    <section class="card">
-      <h2>Spectrogram (mel)</h2>
-      <div class="cv-wrap"><canvas id="cv-spec" class="seek"></canvas><div class="ph"></div></div>
-    </section>
-
-    <section class="card">
-      <h2>Stem energy · build-ups · drops</h2>
-      <div class="cv-wrap"><canvas id="cv-energy" class="seek"></canvas><div class="ph"></div></div>
-      <div class="legend" id="energy-legend"></div>
-      <div id="buildups" class="list"></div>
-    </section>
-
-    <section class="card">
-      <h2>Hooks &amp; motifs</h2>
-      <div id="hooks" class="list"></div>
-      <div id="motifs" class="list"></div>
-    </section>
-
-    <section class="card">
-      <h2>Melody (yellow) &amp; bass (blue)</h2>
-      <div class="cv-wrap"><canvas id="cv-roll" class="seek"></canvas><div class="ph"></div></div>
-      <div id="melody-stats"></div>
-    </section>
-
-    <section class="card">
-      <h2>Harmony</h2>
-      <div class="cv-wrap"><canvas id="cv-chroma" class="seek"></canvas><div class="ph"></div></div>
-      <div id="chords"></div>
-    </section>
-
-    <section class="card">
-      <h2>Groove (16-step)</h2>
-      <div id="groove"></div>
-    </section>
-
-    <section class="card">
-      <h2>Self-similarity matrix</h2>
-      <canvas id="cv-ssm"></canvas>
-    </section>
-
-    <section class="card">
-      <h2>Export</h2>
-      <div class="buttons">
-        <button id="btn-json">Download analysis JSON</button>
-        <button id="btn-cards">Download Disco Dasco cards</button>
-        <button id="btn-stems">Download stems (WAV)</button>
-      </div>
-    </section>
+  <div class="sticky">
+    <nav class="tabs" id="tabs">
+      <button data-tab="song">Song</button><button data-tab="patterns">Patterns</button><button data-tab="sound">Sound</button><button data-tab="corpus">Corpus</button>
+    </nav>
+    <div class="mini" id="mini" hidden>
+      <button id="btn-play" class="play">▶︎</button>
+      <span id="time">0:00</span>
+      <div class="seg" id="mode"><button data-mode="mix" class="on">Original</button><button data-mode="stems">Stems</button></div>
+      <span id="now" class="now"></span>
+    </div>
   </div>
+
+  <!-- SONG -->
+  <div class="tab" data-tab="song">
+    <p class="empty">Choose a song above to analyse it.</p>
+    <div class="res" hidden>
+      <section class="card" id="summary"></section>
+      <section class="card"><h2>Stems</h2><div class="stem-toggles" id="stem-toggles"></div>
+        <p class="small dim">Set the player to “Stems” to mute or solo parts.</p></section>
+      <section class="card"><h2>Structure</h2>
+        <div class="cv-wrap"><canvas id="cv-structure" class="seek"></canvas><div class="ph"></div></div>
+        <div id="sections" class="list"></div></section>
+      <section class="card"><h2>Arrangement → Dasco blocks</h2><div id="blocks"></div></section>
+      <section class="card"><h2>Stem energy · build-ups · drops</h2>
+        <div class="cv-wrap"><canvas id="cv-energy" class="seek"></canvas><div class="ph"></div></div>
+        <div class="legend" id="energy-legend"></div><div id="buildups" class="list"></div></section>
+      <section class="card"><h2>Hooks &amp; motifs</h2><div id="hooks" class="list"></div><div id="motifs" class="list"></div></section>
+      <section class="card"><h2>Harmony</h2>
+        <div class="cv-wrap"><canvas id="cv-chroma" class="seek"></canvas><div class="ph"></div></div><div id="chords"></div></section>
+      <section class="card"><h2>Spectrogram (mel)</h2><div class="cv-wrap"><canvas id="cv-spec" class="seek"></canvas><div class="ph"></div></div></section>
+      <section class="card"><h2>Self-similarity matrix</h2><canvas id="cv-ssm"></canvas></section>
+      <section class="card"><h2>Export</h2><div class="buttons">
+        <button id="btn-json">Full analysis JSON</button><button id="btn-dasco">Dasco import JSON</button><button id="btn-stems">Stems (WAV)</button></div></section>
+    </div>
+  </div>
+
+  <!-- PATTERNS -->
+  <div class="tab" data-tab="patterns" hidden>
+    <p class="empty">Analyse a song to see its patterns.</p>
+    <div class="res" hidden>
+      <section class="card"><h2>Pattern map</h2>
+        <p class="small dim">Every instrument, every bar. Letters are pattern IDs per instrument: A = first pattern heard, same letter = same pattern. Tap a bar.</p>
+        <div class="map"><div class="map-lbl" id="map-labels"></div><div class="cv-wrap"><canvas id="cv-map"></canvas><div class="ph"></div></div></div>
+        <label class="small dim"><input type="checkbox" id="opt-follow" checked> follow playback</label></section>
+      <section class="card" id="bar-card"><h2>Bar detail</h2><div id="bar-detail"></div></section>
+      <section class="card"><h2>Main 2-bar patterns · Dasco format</h2>
+        <p class="small dim">One character per 16th, 2 bars. Drums: digits = velocity 1–9, “.” = rest. Bass: 0 root · o octave · 3 third · 5 fifth · b seventh · L leading note · - hold (2 4 6 * = other tones).</p>
+        <div id="main2"></div></section>
+      <section class="card"><h2>Patterns per instrument</h2><div id="inst-patterns"></div></section>
+      <section class="card"><h2>Feel · micro-timing &amp; accents</h2><div id="feel"></div></section>
+      <section class="card"><h2>Groove overview (16-step)</h2><div id="groove"></div></section>
+      <section class="card"><h2>Melody (yellow) &amp; bass (blue)</h2>
+        <div class="cv-wrap"><canvas id="cv-roll" class="seek"></canvas><div class="ph"></div></div><div id="melody-stats"></div></section>
+    </div>
+  </div>
+
+  <!-- SOUND -->
+  <div class="tab" data-tab="sound" hidden>
+    <p class="empty">Analyse a song to see its sound profile.</p>
+    <div class="res" hidden>
+      <section class="card"><h2>Sound &amp; mix targets</h2><div id="sound-tiles"></div></section>
+      <section class="card"><h2>Tonal balance &amp; stereo width</h2>
+        <canvas id="cv-tonal"></canvas>
+        <div class="legend"><span><i style="background:#ff4fa3"></i>drums</span><span><i style="background:#4fd1ff"></i>bass</span><span><i style="background:#ffd166"></i>vocals</span><span><i style="background:#8aff80"></i>other</span><span><i style="background:#fff"></i>mix level (dB)</span><span><i style="background:#ff5e5e"></i>stereo width</span></div>
+        <p class="small dim">Bars show which stem owns each frequency band. Useful as EQ and level targets for Dasco's sounds and mix.</p></section>
+      <section class="card"><h2>Sidechain pump (one beat)</h2><canvas id="cv-pump"></canvas>
+        <p class="small dim">Average level of the music (minus drums) across one beat, in dB. A dip right after the kick is the French-house pump.</p></section>
+    </div>
+  </div>
+
+  <!-- CORPUS -->
+  <div class="tab" data-tab="corpus" hidden><div id="corpus"></div></div>
 </main>
 
-<!-- ================= ANALYSIS WORKER (loaded via Blob URL) ================= -->
+<!-- ========================= ANALYSIS WORKER (loaded as Blob) ========================= -->
 <script type="text/js-worker" id="worker-src">
 'use strict';
 /* ======================= DSP ======================= */
 class FFT {
   constructor(n) {
     if (n & (n - 1)) throw new Error('FFT size must be a power of 2');
-    this.n = n;
-    const h = n >> 1;
+    this.n = n; const h = n >> 1;
     this.cos = new Float64Array(h); this.sin = new Float64Array(h);
     for (let i = 0; i < h; i++) { this.cos[i] = Math.cos(2 * Math.PI * i / n); this.sin[i] = Math.sin(2 * Math.PI * i / n); }
-    this.rev = new Uint32Array(n);
-    const bits = Math.round(Math.log2(n));
+    this.rev = new Uint32Array(n); const bits = Math.round(Math.log2(n));
     for (let i = 0; i < n; i++) { let r = 0, x = i; for (let b = 0; b < bits; b++) { r = (r << 1) | (x & 1); x >>= 1; } this.rev[i] = r; }
   }
   transform(re, im) {
@@ -177,90 +198,57 @@ class FFT {
     for (let i = 0; i < n; i++) { const j = rev[i]; if (j > i) { let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; } }
     for (let size = 2; size <= n; size <<= 1) {
       const half = size >> 1, step = n / size;
-      for (let i = 0; i < n; i += size) {
-        for (let j = 0, k = 0; j < half; j++, k += step) {
-          const a = i + j, b = a + half;
-          const tr = re[b] * C[k] + im[b] * S[k];
-          const ti = im[b] * C[k] - re[b] * S[k];
-          re[b] = re[a] - tr; im[b] = im[a] - ti; re[a] += tr; im[a] += ti;
-        }
+      for (let i = 0; i < n; i += size) for (let j = 0, k = 0; j < half; j++, k += step) {
+        const a = i + j, b = a + half, tr = re[b] * C[k] + im[b] * S[k], ti = im[b] * C[k] - re[b] * S[k];
+        re[b] = re[a] - tr; im[b] = im[a] - ti; re[a] += tr; im[a] += ti;
       }
     }
   }
-  inverse(re, im) {
-    const n = this.n;
-    for (let i = 0; i < n; i++) im[i] = -im[i];
-    this.transform(re, im);
-    const s = 1 / n;
-    for (let i = 0; i < n; i++) { re[i] *= s; im[i] = -im[i] * s; }
-  }
+  inverse(re, im) { const n = this.n; for (let i = 0; i < n; i++) im[i] = -im[i]; this.transform(re, im); const s = 1 / n; for (let i = 0; i < n; i++) { re[i] *= s; im[i] = -im[i] * s; } }
 }
-
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const midiName = m => { const r = Math.round(m); return NOTE_NAMES[((r % 12) + 12) % 12] + (Math.floor(r / 12) - 1); };
-
 function mean(a, s = 0, e = a.length) { if (e <= s) return 0; let t = 0; for (let i = s; i < e; i++) t += a[i]; return t / (e - s); }
 function std(a) { const m = mean(a); let t = 0; for (let i = 0; i < a.length; i++) t += (a[i] - m) ** 2; return Math.sqrt(t / Math.max(1, a.length)); }
 function percentile(a, p) { if (!a.length) return 0; const s = Float64Array.from(a).sort(); return s[clamp(Math.round(p * (s.length - 1)), 0, s.length - 1)]; }
 function median(a) { return percentile(a, 0.5); }
-function smooth(a, w) {
-  const n = a.length, out = new Float32Array(n), h = Math.max(0, Math.floor(w / 2)), cs = new Float64Array(n + 1);
+function smooth(a, w) { const n = a.length, out = new Float32Array(n), h = Math.max(0, Math.floor(w / 2)), cs = new Float64Array(n + 1);
   for (let i = 0; i < n; i++) cs[i + 1] = cs[i] + a[i];
-  for (let i = 0; i < n; i++) { const s = Math.max(0, i - h), e = Math.min(n, i + h + 1); out[i] = (cs[e] - cs[s]) / (e - s); }
-  return out;
-}
+  for (let i = 0; i < n; i++) { const s = Math.max(0, i - h), e = Math.min(n, i + h + 1); out[i] = (cs[e] - cs[s]) / (e - s); } return out; }
 function zscore(a) { const m = mean(a), s = std(a) || 1; return Float32Array.from(a, v => (v - m) / s); }
 function norm01(a) { let lo = Infinity, hi = -Infinity; for (const v of a) { if (v < lo) lo = v; if (v > hi) hi = v; } const r = hi - lo || 1; return Float32Array.from(a, v => (v - lo) / r); }
 function slope(a) { const n = a.length; if (n < 2) return 0; let sx = 0, sy = 0, sxy = 0, sxx = 0; for (let i = 0; i < n; i++) { sx += i; sy += a[i]; sxy += i * a[i]; sxx += i * i; } return (n * sxy - sx * sy) / ((n * sxx - sx * sx) || 1); }
 function medianSmall(buf, n) { for (let i = 1; i < n; i++) { const v = buf[i]; let j = i - 1; while (j >= 0 && buf[j] > v) { buf[j + 1] = buf[j]; j--; } buf[j + 1] = v; } return buf[n >> 1]; }
 function dot(A, i, j, d) { let s = 0; const a = i * d, b = j * d; for (let k = 0; k < d; k++) s += A[a + k] * A[b + k]; return s; }
 function l2rows(A, n, d) { for (let i = 0; i < n; i++) { let s = 0; for (let k = 0; k < d; k++) s += A[i * d + k] ** 2; s = Math.sqrt(s); if (s > 1e-9) for (let k = 0; k < d; k++) A[i * d + k] /= s; } return A; }
-function zscoreCols(A, n, d) {
-  for (let k = 0; k < d; k++) { let m = 0; for (let i = 0; i < n; i++) m += A[i * d + k]; m /= n || 1;
-    let v = 0; for (let i = 0; i < n; i++) v += (A[i * d + k] - m) ** 2; const s = Math.sqrt(v / (n || 1)) || 1;
-    for (let i = 0; i < n; i++) A[i * d + k] = (A[i * d + k] - m) / s; }
-  return A;
-}
+function zscoreCols(A, n, d) { for (let k = 0; k < d; k++) { let m = 0; for (let i = 0; i < n; i++) m += A[i * d + k]; m /= n || 1;
+  let v = 0; for (let i = 0; i < n; i++) v += (A[i * d + k] - m) ** 2; const s = Math.sqrt(v / (n || 1)) || 1;
+  for (let i = 0; i < n; i++) A[i * d + k] = (A[i * d + k] - m) / s; } return A; }
 function peakPick(x, { pre = 3, post = 3, avg = 10, delta = 0.1, wait = 3 } = {}) {
   const loc = smooth(x, 2 * avg + 1), peaks = []; let last = -Infinity;
-  for (let i = 0; i < x.length; i++) {
-    if (x[i] < loc[i] + delta) continue;
-    let isMax = true;
+  for (let i = 0; i < x.length; i++) { if (x[i] < loc[i] + delta) continue; let isMax = true;
     for (let j = Math.max(0, i - pre); j <= Math.min(x.length - 1, i + post); j++) if (x[j] > x[i]) { isMax = false; break; }
-    if (!isMax || i - last < wait) continue;
-    peaks.push(i); last = i;
-  }
+    if (!isMax || i - last < wait) continue; peaks.push(i); last = i; }
   return peaks;
 }
-function toLevel(E) {
-  const db = Float32Array.from(E, v => 10 * Math.log10(v + 1e-12)), ref = percentile(db, 0.95);
-  return Float32Array.from(db, v => clamp((v - ref + 40) / 40, 0, 1));
-}
+function toLevel(E) { const db = Float32Array.from(E, v => 10 * Math.log10(v + 1e-12)), ref = percentile(db, 0.95); return Float32Array.from(db, v => clamp((v - ref + 40) / 40, 0, 1)); }
 function beatSync(feat, nFrames, dim, beatFrames) {
   const nb = beatFrames.length, out = new Float32Array(nb * dim);
-  for (let i = 0; i < nb; i++) {
-    const s = beatFrames[i];
-    const e = i + 1 < nb ? beatFrames[i + 1] : Math.min(nFrames, s + (i > 0 ? s - beatFrames[i - 1] : 20));
-    const cnt = Math.max(1, e - s);
+  for (let i = 0; i < nb; i++) { const s = beatFrames[i], e = i + 1 < nb ? beatFrames[i + 1] : Math.min(nFrames, s + (i > 0 ? s - beatFrames[i - 1] : 20)), cnt = Math.max(1, e - s);
     for (let f = s; f < Math.max(e, s + 1) && f < nFrames; f++) for (let k = 0; k < dim; k++) out[i * dim + k] += feat[f * dim + k];
-    for (let k = 0; k < dim; k++) out[i * dim + k] /= cnt;
-  }
+    for (let k = 0; k < dim; k++) out[i * dim + k] /= cnt; }
   return out;
 }
 function hann(n) { const w = new Float32Array(n); for (let i = 0; i < n; i++) w[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / n); return w; }
 function stftMag(x, nfft, hop, onProgress) {
   const nFrames = Math.max(1, Math.floor((x.length - nfft) / hop) + 1), nBins = nfft / 2 + 1;
-  const mag = new Float32Array(nFrames * nBins), fft = new FFT(nfft), win = hann(nfft);
-  const re = new Float32Array(nfft), im = new Float32Array(nfft);
-  for (let t = 0; t < nFrames; t++) {
-    const off = t * hop;
+  const mag = new Float32Array(nFrames * nBins), fft = new FFT(nfft), win = hann(nfft), re = new Float32Array(nfft), im = new Float32Array(nfft);
+  for (let t = 0; t < nFrames; t++) { const off = t * hop;
     for (let i = 0; i < nfft; i++) { const j = off + i; re[i] = j < x.length ? x[j] * win[i] : 0; im[i] = 0; }
-    fft.transform(re, im);
-    const b = t * nBins;
+    fft.transform(re, im); const b = t * nBins;
     for (let k = 0; k < nBins; k++) mag[b + k] = Math.sqrt(re[k] * re[k] + im[k] * im[k]);
-    if (onProgress && (t & 511) === 0) onProgress(t / nFrames);
-  }
+    if (onProgress && (t & 511) === 0) onProgress(t / nFrames); }
   return { mag, nFrames, nBins };
 }
 const hz2mel = f => 2595 * Math.log10(1 + f / 700), mel2hz = m => 700 * (Math.pow(10, m / 2595) - 1);
@@ -268,76 +256,108 @@ function melFilterbank(nMel, nfft, sr, fmin, fmax) {
   const nBins = nfft / 2 + 1, binHz = sr / nfft, mMin = hz2mel(fmin), mMax = hz2mel(Math.min(fmax, sr / 2)), pts = [];
   for (let i = 0; i < nMel + 2; i++) pts.push(mel2hz(mMin + (mMax - mMin) * i / (nMel + 1)));
   const fb = [];
-  for (let m = 0; m < nMel; m++) {
-    const f0 = pts[m], f1 = pts[m + 1], f2 = pts[m + 2], w = [];
-    for (let k = Math.floor(f0 / binHz); k <= Math.min(nBins - 1, Math.ceil(f2 / binHz)); k++) {
-      const f = k * binHz, v = f < f1 ? (f - f0) / (f1 - f0) : (f2 - f) / (f2 - f1);
-      if (v > 0) w.push(k, v);
-    }
-    if (!w.length) w.push(Math.min(nBins - 1, Math.round(f1 / binHz)), 1);
-    fb.push(w);
-  }
+  for (let m = 0; m < nMel; m++) { const f0 = pts[m], f1 = pts[m + 1], f2 = pts[m + 2], w = [];
+    for (let k = Math.floor(f0 / binHz); k <= Math.min(nBins - 1, Math.ceil(f2 / binHz)); k++) { const f = k * binHz, v = f < f1 ? (f - f0) / (f1 - f0) : (f2 - f) / (f2 - f1); if (v > 0) w.push(k, v); }
+    if (!w.length) w.push(Math.min(nBins - 1, Math.round(f1 / binHz)), 1); fb.push(w); }
   return fb;
 }
-function applyFilterbank(mag, nFrames, nBins, fb) {
-  const n = fb.length, out = new Float32Array(nFrames * n);
-  for (let t = 0; t < nFrames; t++) { const b = t * nBins;
-    for (let m = 0; m < n; m++) { const w = fb[m]; let s = 0; for (let q = 0; q < w.length; q += 2) { const v = mag[b + w[q]]; s += v * v * w[q + 1]; } out[t * n + m] = s; } }
-  return out;
-}
-function powerToDb(P, range = 80) {
-  const out = new Float32Array(P.length); let mx = -Infinity;
+function applyFilterbank(mag, nFrames, nBins, fb) { const n = fb.length, out = new Float32Array(nFrames * n);
+  for (let t = 0; t < nFrames; t++) { const b = t * nBins; for (let m = 0; m < n; m++) { const w = fb[m]; let s = 0; for (let q = 0; q < w.length; q += 2) { const v = mag[b + w[q]]; s += v * v * w[q + 1]; } out[t * n + m] = s; } }
+  return out; }
+function powerToDb(P, range = 80) { const out = new Float32Array(P.length); let mx = -Infinity;
   for (let i = 0; i < P.length; i++) { const v = 10 * Math.log10(P[i] + 1e-12); out[i] = v; if (v > mx) mx = v; }
-  const fl = mx - range; for (let i = 0; i < out.length; i++) if (out[i] < fl) out[i] = fl;
-  out.floor = fl; out.range = range;
-  return out;
-}
-function chromaMap(nBins, sr, nfft, fmin = 80, fmax = 5000) {
-  const binHz = sr / nfft, k = [], pc = [], w = [];
-  for (let b = 1; b < nBins; b++) { const f = b * binHz; if (f < fmin || f > fmax) continue;
-    const p = 69 + 12 * Math.log2(f / 440), r = Math.round(p);
+  const fl = mx - range; for (let i = 0; i < out.length; i++) if (out[i] < fl) out[i] = fl; out.floor = fl; out.range = range; return out; }
+function chromaMap(nBins, sr, nfft, fmin = 80, fmax = 5000) { const binHz = sr / nfft, k = [], pc = [], w = [];
+  for (let b = 1; b < nBins; b++) { const f = b * binHz; if (f < fmin || f > fmax) continue; const p = 69 + 12 * Math.log2(f / 440), r = Math.round(p);
     k.push(b); pc.push(((r % 12) + 12) % 12); w.push(Math.exp(-0.5 * ((p - r) / 0.3) ** 2)); }
-  return { k: Int32Array.from(k), pc: Int32Array.from(pc), w: Float32Array.from(w) };
-}
-function chromagram(mag, nFrames, nBins, map) {
-  const out = new Float32Array(nFrames * 12);
-  for (let t = 0; t < nFrames; t++) {
-    const b = t * nBins, o = t * 12;
+  return { k: Int32Array.from(k), pc: Int32Array.from(pc), w: Float32Array.from(w) }; }
+function chromagram(mag, nFrames, nBins, map) { const out = new Float32Array(nFrames * 12);
+  for (let t = 0; t < nFrames; t++) { const b = t * nBins, o = t * 12;
     for (let q = 0; q < map.k.length; q++) out[o + map.pc[q]] += map.w[q] * Math.sqrt(mag[b + map.k[q]]);
     let mx = 0; for (let p = 0; p < 12; p++) if (out[o + p] > mx) mx = out[o + p];
-    if (mx > 0.05) for (let p = 0; p < 12; p++) out[o + p] /= mx; else for (let p = 0; p < 12; p++) out[o + p] = 0;
-  }
-  return out;
-}
-function mfccFromMelDb(melDb, nFrames, nMel, nCoef = 13) {
-  const d = nCoef - 1, out = new Float32Array(nFrames * d), cos = new Float32Array(nCoef * nMel);
+    if (mx > 0.05) for (let p = 0; p < 12; p++) out[o + p] /= mx; else for (let p = 0; p < 12; p++) out[o + p] = 0; }
+  return out; }
+function mfccFromMelDb(melDb, nFrames, nMel, nCoef = 13) { const d = nCoef - 1, out = new Float32Array(nFrames * d), cos = new Float32Array(nCoef * nMel);
   for (let j = 0; j < nCoef; j++) for (let m = 0; m < nMel; m++) cos[j * nMel + m] = Math.cos(Math.PI * j * (m + 0.5) / nMel);
-  for (let t = 0; t < nFrames; t++) for (let j = 1; j < nCoef; j++) {
-    let s = 0; for (let m = 0; m < nMel; m++) s += melDb[t * nMel + m] * cos[j * nMel + m]; out[t * d + j - 1] = s;
-  }
-  return out;
-}
-function frameRms(x, nfft, hop, nFrames) {
-  const cs = new Float64Array(x.length + 1); for (let i = 0; i < x.length; i++) cs[i + 1] = cs[i] + x[i] * x[i];
+  for (let t = 0; t < nFrames; t++) for (let j = 1; j < nCoef; j++) { let s = 0; for (let m = 0; m < nMel; m++) s += melDb[t * nMel + m] * cos[j * nMel + m]; out[t * d + j - 1] = s; }
+  return out; }
+function frameRms(x, nfft, hop, nFrames) { const cs = new Float64Array(x.length + 1); for (let i = 0; i < x.length; i++) cs[i + 1] = cs[i] + x[i] * x[i];
   const out = new Float32Array(nFrames);
   for (let t = 0; t < nFrames; t++) { const s = Math.min(x.length, t * hop), e = Math.min(x.length, s + nfft); out[t] = Math.sqrt((cs[e] - cs[s]) / Math.max(1, e - s)); }
-  return out;
-}
-function spectralCentroid(mag, nFrames, nBins, binHz) {
-  const out = new Float32Array(nFrames);
-  for (let t = 0; t < nFrames; t++) { let num = 0, den = 0; const b = t * nBins;
-    for (let k = 1; k < nBins; k++) { num += k * binHz * mag[b + k]; den += mag[b + k]; }
-    out[t] = den > 1e-9 ? num / den : 0; }
-  return out;
-}
+  return out; }
+function spectralCentroid(mag, nFrames, nBins, binHz) { const out = new Float32Array(nFrames);
+  for (let t = 0; t < nFrames; t++) { let num = 0, den = 0; const b = t * nBins; for (let k = 1; k < nBins; k++) { num += k * binHz * mag[b + k]; den += mag[b + k]; } out[t] = den > 1e-9 ? num / den : 0; }
+  return out; }
 
-/* ======================= FEATURES ======================= */
+/* ======================= FINE TIMING (sample-level band envelopes) ======================= */
+function bandEnvelope(x, sr, fLo, fHi, dec) {
+  let b0, b1, b2, a1, a2;
+  if (fHi >= sr * 0.45) {
+    const w = 2 * Math.PI * fLo / sr, cw = Math.cos(w), al = Math.sin(w) / (2 * 0.707), a0 = 1 + al;
+    b0 = (1 + cw) / 2 / a0; b1 = -(1 + cw) / a0; b2 = b0; a1 = -2 * cw / a0; a2 = (1 - al) / a0;
+  } else {
+    const f0 = Math.sqrt(fLo * fHi), bw = Math.log2(fHi / fLo), w = 2 * Math.PI * f0 / sr, sw = Math.sin(w);
+    const al = sw * Math.sinh(Math.LN2 / 2 * bw * w / sw), a0 = 1 + al;
+    b0 = al / a0; b1 = 0; b2 = -al / a0; a1 = -2 * Math.cos(w) / a0; a2 = (1 - al) / a0;
+  }
+  const n = Math.floor(x.length / dec), out = new Float32Array(n), g = Math.exp(-1 / (0.004 * sr));
+  let x1 = 0, x2 = 0, y1 = 0, y2 = 0, e = 0, o = 0, cnt = 0;
+  for (let i = 0; i < x.length; i++) {
+    const xi = x[i], y = b0 * xi + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
+    x2 = x1; x1 = xi; y2 = y1; y1 = y; e = g * e + (1 - g) * y * y;
+    if (++cnt === dec) { if (o < n) out[o++] = 10 * Math.log10(e + 1e-12); cnt = 0; }
+  }
+  return out;
+}
+function refineOnset(env, t, rate) {
+  const c = Math.round(t * rate), lo = Math.max(3, c - Math.round(0.03 * rate)), hi = Math.min(env.length - 1, c + Math.round(0.08 * rate));
+  let best = -Infinity, bi = c;
+  for (let i = lo; i <= hi; i++) { const d = env[i] - env[i - 3]; if (d > best) { best = d; bi = i; } }
+  return (bi - 1.5) / rate;
+}
+function envPeak(env, t, rate, win = 0.03) {
+  const a = clamp(Math.round(t * rate), 0, env.length - 1), b = Math.min(env.length - 1, a + Math.round(win * rate)); let m = -Infinity, mi = a;
+  for (let i = a; i <= b; i++) if (env[i] > m) { m = env[i]; mi = i; }
+  return { db: m, i: mi };
+}
+function envDecay(env, t, rate, drop, maxT) {
+  const p = envPeak(env, t, rate), lim = Math.min(env.length - 1, p.i + Math.round(maxT * rate)); let j = p.i;
+  while (j < lim && env[j] > p.db - drop) j++;
+  return (j - p.i) / rate;
+}
+function smoothBeats(bt, w = 4) {
+  const n = bt.length, out = bt.slice();
+  for (let i = 0; i < n; i++) {
+    const a = Math.max(0, i - w), b = Math.min(n - 1, i + w); if (b - a < 3) continue;
+    let mn = Infinity, mx = 0; for (let j = a + 1; j <= b; j++) { const d = bt[j] - bt[j - 1]; if (d < mn) mn = d; if (d > mx) mx = d; }
+    if (mx > mn * 1.25) continue;
+    let sx = 0, sy = 0, sxy = 0, sxx = 0, c = 0;
+    for (let j = a; j <= b; j++) { sx += j; sy += bt[j]; sxy += j * bt[j]; sxx += j * j; c++; }
+    const m = (c * sxy - sx * sy) / (c * sxx - sx * sx); out[i] = m * i + (sy - m * sx) / c;
+  }
+  return out;
+}
+function makeLocator(bt, phase) {
+  const nb = bt.length;
+  return t => {
+    if (nb < 2 || t < bt[0] - 0.08) return null;
+    let lo = 0, hi = nb - 1; while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (bt[mid] <= t) lo = mid; else hi = mid - 1; }
+    const i = lo, per = i + 1 < nb ? bt[i + 1] - bt[i] : bt[i] - bt[i - 1], frac = (t - bt[i]) / per;
+    if (frac > 1.2) return null;
+    let sub = Math.round(frac * 4); if (sub < 0) sub = 0;
+    const off = t - (bt[i] + sub / 4 * per);
+    let bi = i; if (sub === 4) { sub = 0; bi++; }
+    const rel = bi - phase; if (rel < 0) return null;
+    return { bar: Math.floor(rel / 4), step: (rel % 4) * 4 + sub, off, beat: bi, frac };
+  };
+}
+function nearIn(a, t, d) { let lo = 0, hi = a.length - 1; while (lo <= hi) { const m = (lo + hi) >> 1; if (a[m] < t - d) lo = m + 1; else if (a[m] > t + d) hi = m - 1; else return true; } return false; }
+
+/* ======================= RHYTHM ======================= */
 function onsetEnvelope(melDb, nFrames, nMel) {
   const o = new Float32Array(nFrames);
-  for (let t = 1; t < nFrames; t++) { let s = 0; const a = t * nMel, b = a - nMel;
-    for (let m = 0; m < nMel; m++) { const d = melDb[a + m] - melDb[b + m]; if (d > 0) s += d; } o[t] = s / nMel; }
-  const loc = smooth(o, 31);
-  for (let t = 0; t < nFrames; t++) o[t] = Math.max(0, o[t] - loc[t]);
+  for (let t = 1; t < nFrames; t++) { let s = 0; const a = t * nMel, b = a - nMel; for (let m = 0; m < nMel; m++) { const d = melDb[a + m] - melDb[b + m]; if (d > 0) s += d; } o[t] = s / nMel; }
+  const loc = smooth(o, 31); for (let t = 0; t < nFrames; t++) o[t] = Math.max(0, o[t] - loc[t]);
   const s = std(o) || 1; for (let t = 0; t < nFrames; t++) o[t] /= s;
   return o;
 }
@@ -347,28 +367,22 @@ function estimateTempo(onset, fps, minBpm = 60, maxBpm = 200) {
   for (let lag = 1; lag <= maxLag; lag++) { let s = 0; for (let i = 0; i + lag < n; i++) s += onset[i] * onset[i + lag]; ac[lag] = s / (n - lag); }
   const score = new Float32Array(hi + 2); let best = lo, bestS = -Infinity, sum = 0, cnt = 0;
   for (let lag = lo; lag <= hi; lag++) {
-    const bpm = 60 * fps / lag, prior = Math.exp(-0.5 * Math.pow(Math.log2(bpm / 120) / 0.9, 2));
-    const s = (ac[lag] + 0.5 * (ac[2 * lag] || 0)) * prior;
-    score[lag] = s; sum += s; cnt++;
-    if (s > bestS) { bestS = s; best = lag; }
+    const bpm = 60 * fps / lag, prior = Math.exp(-0.5 * Math.pow(Math.log2(bpm / 120) / 0.7, 2));
+    const s = (ac[lag] + 0.5 * (ac[2 * lag] || 0)) * prior; score[lag] = s; sum += s; cnt++; if (s > bestS) { bestS = s; best = lag; }
   }
   let lag = best;
   if (best > lo && best < hi) { const a = score[best - 1], b = score[best], c = score[best + 1], d = a - 2 * b + c; if (d < 0) lag = best + 0.5 * (a - c) / d; }
   return { bpm: 60 * fps / lag, confidence: bestS / ((sum / cnt) || 1) };
 }
 function trackBeats(onset, fps, bpm, tightness = 100) {
-  const n = onset.length, period = 60 * fps / bpm;
-  const sig = Math.max(1, period / 32), half = Math.ceil(3 * sig), ker = [];
+  const n = onset.length, period = 60 * fps / bpm, sig = Math.max(1, period / 32), half = Math.ceil(3 * sig), ker = [];
   for (let i = -half; i <= half; i++) ker.push(Math.exp(-0.5 * (i / sig) ** 2));
   const ls = new Float32Array(n);
   for (let t = 0; t < n; t++) { let s = 0; for (let i = 0; i < ker.length; i++) { const j = t + i - half; if (j >= 0 && j < n) s += onset[j] * ker[i]; } ls[t] = s; }
-  const score = new Float32Array(n), back = new Int32Array(n).fill(-1);
-  const pMin = Math.max(1, Math.round(period / 2)), pMax = Math.round(period * 2);
-  for (let t = 0; t < n; t++) {
-    let best = -Infinity, bi = -1;
+  const score = new Float32Array(n), back = new Int32Array(n).fill(-1), pMin = Math.max(1, Math.round(period / 2)), pMax = Math.round(period * 2);
+  for (let t = 0; t < n; t++) { let best = -Infinity, bi = -1;
     for (let p = Math.max(0, t - pMax); p <= t - pMin; p++) { const r = Math.log((t - p) / period), v = score[p] - tightness * r * r; if (v > best) { best = v; bi = p; } }
-    if (bi >= 0 && best > 0) { score[t] = ls[t] + best; back[t] = bi; } else score[t] = ls[t];
-  }
+    if (bi >= 0 && best > 0) { score[t] = ls[t] + best; back[t] = bi; } else score[t] = ls[t]; }
   let end = n - 1, bs = -Infinity;
   for (let t = Math.max(0, n - Math.round(period)); t < n; t++) if (score[t] > bs) { bs = score[t]; end = t; }
   const beats = []; for (let t = end; t >= 0; t = back[t]) beats.push(t);
@@ -376,11 +390,11 @@ function trackBeats(onset, fps, bpm, tightness = 100) {
 }
 function bandOnsets(env, fps) {
   const n = env.length; let mx = 0; for (const v of env) if (v > mx) mx = v;
-  const l = Float32Array.from(env, v => Math.log1p(1000 * v / (mx || 1)));
-  const flux = new Float32Array(n); for (let t = 1; t < n; t++) flux[t] = Math.max(0, l[t] - l[t - 1]);
+  const l = Float32Array.from(env, v => Math.log1p(1000 * v / (mx || 1))), flux = new Float32Array(n);
+  for (let t = 1; t < n; t++) flux[t] = Math.max(0, l[t] - l[t - 1]);
   const s = std(flux) || 1; for (let t = 0; t < n; t++) flux[t] /= s;
   const frames = peakPick(flux, { pre: 2, post: 2, avg: 8, delta: 1.0, wait: Math.round(fps * 0.06) });
-  return { env: flux, frames, strength: frames.map(f => flux[f]) };
+  return { env: flux, frames };
 }
 function findDownbeatPhase(beatFrames, lowFlux, chromaB) {
   const nb = beatFrames.length;
@@ -396,93 +410,144 @@ function makeBars(beatTimes, phase, duration) {
     bars.push({ index: bars.length, beat: b0, start: beatTimes[b0], end: b0 + 4 < nb ? beatTimes[b0 + 4] : Math.min(duration, beatTimes[nb - 1] + period) });
   return bars;
 }
-function locateInGrid(t, beatTimes, phase) {
-  const nb = beatTimes.length; if (nb < 2 || t < beatTimes[0]) return null;
-  let lo = 0, hi = nb - 1; while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (beatTimes[mid] <= t) lo = mid; else hi = mid - 1; }
-  const i = lo, next = i + 1 < nb ? beatTimes[i + 1] : beatTimes[i] + (beatTimes[i] - beatTimes[i - 1]);
-  const frac = (t - beatTimes[i]) / (next - beatTimes[i]); if (frac > 1.2) return null;
-  let sub = Math.round(frac * 4), bi = i; if (sub === 4) { sub = 0; bi++; }
-  const rel = bi - phase; if (rel < 0) return null;
-  return { bar: Math.floor(rel / 4), step: (rel % 4) * 4 + sub, frac, beat: i };
-}
-function drumGridForBars(hits, from, to) {
-  const grid = {}, consensus = {}, common = {};
-  for (const k in hits) {
-    const cnt = new Float32Array(16), per = new Map();
-    for (const h of hits[k]) { if (h.bar < from || h.bar >= to) continue; cnt[h.step]++;
-      let a = per.get(h.bar); if (!a) { a = new Array(16).fill('.'); per.set(h.bar, a); } a[h.step] = 'x'; }
-    const act = per.size || 1;
-    grid[k] = Array.from(cnt, v => +Math.min(1, v / act).toFixed(2));
-    consensus[k] = grid[k].map(p => (p >= 0.5 ? 'x' : p >= 0.25 ? 'o' : '.')).join('');
-    const f = new Map(); for (const a of per.values()) { const s = a.join(''); f.set(s, (f.get(s) || 0) + 1); }
-    let best = '.'.repeat(16), bc = 0; for (const [s, c] of f) if (c > bc) { bc = c; best = s; }
-    common[k] = { pattern: best, share: +(bc / act).toFixed(2), activeBars: per.size };
+
+/* ======================= DRUMS, PATTERNS & FEEL ======================= */
+const DRUM_LANES = ['kick', 'snare', 'chat', 'ohat', 'perc', 'chank'];
+const PERC_DEF = [{ k: 'kick', lo: 30, hi: 150 }, { k: 'snare', lo: 1000, hi: 5000 }, { k: 'hat', lo: 6000, hi: 11000 }, { k: 'perc', lo: 150, hi: 700 }, { k: 'chank', lo: 500, hi: 4000 }];
+const DIG = c => c !== '.' && c !== '-' && c !== undefined;
+
+function buildDrumHits(raw, envs, rate, loc, nBars) {
+  const out = { kick: [], snare: [], chat: [], ohat: [], perc: [], chank: [] }, decays = { kick: [], chat: [], ohat: [] };
+  const srt = k => raw[k].map(h => h.t).sort((a, b) => a - b), kickT = srt('kick'), snT = srt('snare');
+  for (const k of ['kick', 'snare', 'hat', 'perc', 'chank']) {
+    const list = raw[k].slice().sort((a, b) => a.t - b.t), env = envs[k];
+    const lv = list.map(h => envPeak(env, h.t, rate).db), fin = lv.filter(v => isFinite(v)), ref = fin.length ? percentile(fin, 0.9) : 0;
+    list.forEach((h, j) => {
+      if (k === 'perc' && (nearIn(kickT, h.t, 0.04) || nearIn(snT, h.t, 0.04))) return;
+      const g = loc(h.t); if (!g || g.bar >= nBars) return;
+      const db = isFinite(lv[j]) ? lv[j] : ref - 30, vel = clamp(Math.round(9 + (db - ref) / 3), 1, 9), next = j + 1 < list.length ? list[j + 1].t - h.t : 1;
+      let name = k;
+      if (k === 'hat') { const d = Math.min(envDecay(env, h.t, rate, 12, 0.5), next); name = d >= 0.09 ? 'ohat' : 'chat'; decays[name].push(d); }
+      else if (k === 'kick') decays.kick.push(Math.min(envDecay(env, h.t, rate, 20, 0.6), next));
+      out[name].push({ t: h.t, bar: g.bar, step: g.step, off: g.off, beat: g.beat, vel });
+    });
   }
-  return { grid, consensus, common };
+  return { hits: out, decays };
+}
+function barVelStrings(list, nBars) {
+  const v = Array.from({ length: nBars }, () => new Uint8Array(16));
+  for (const h of list) if (h.vel > v[h.bar][h.step]) v[h.bar][h.step] = h.vel;
+  return v.map(a => (a.some(x => x) ? Array.from(a, x => (x ? String(x) : '.')).join('') : ''));
+}
+function stepProb(strs) {
+  const c = new Array(16).fill(0); let act = 0;
+  strs.forEach(s => { if (!s) return; act++; for (let i = 0; i < 16; i++) if (DIG(s[i])) c[i]++; });
+  return c.map(v => +(act ? v / act : 0).toFixed(2));
+}
+function consensus(arr, mode) {
+  let out = '';
+  for (let i = 0; i < 16; i++) {
+    if (mode === 'vel') { const v = arr.map(s => s[i]).filter(DIG).map(Number); out += v.length * 2 >= arr.length ? String(clamp(Math.round(median(v)), 1, 9)) : '.'; }
+    else { const f = {}; arr.forEach(s => (f[s[i]] = (f[s[i]] || 0) + 1)); let best = '.', bc = 0; for (const c in f) if (f[c] > bc || (f[c] === bc && c === '.')) { bc = f[c]; best = c; } out += best; }
+  }
+  return out;
+}
+function clusterBars(strs, mode) {
+  const ID = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+  const cnt = s => { let c = 0; for (let i = 0; i < 16; i++) if (DIG(s[i])) c++; return c; };
+  const dist = (a, b) => { let d = 0; for (let i = 0; i < 16; i++) { const x = DIG(a[i]), y = DIG(b[i]);
+    if (x !== y) d += mode === 'sym' && (a[i] === '-' || b[i] === '-') ? 0.5 : 1; else if (x && mode === 'sym' && a[i] !== b[i]) d += 1; } return d; };
+  const ids = strs.map(() => ''), cl = [];
+  strs.forEach((s, b) => {
+    if (!s) return; const n = cnt(s); if (!n) return;
+    let best = -1, bd = Infinity; cl.forEach((c, ci) => { const d = dist(s, c.seed); if (d < bd) { bd = d; best = ci; } });
+    const thr = Math.max(1, Math.round(0.15 * Math.max(n, best >= 0 ? cl[best].n : 0)));
+    if (best >= 0 && (bd <= thr || cl.length >= ID.length)) { cl[best].members.push(b); ids[b] = cl[best].id; }
+    else { const c = { id: ID[cl.length], seed: s, n, members: [b] }; cl.push(c); ids[b] = c.id; }
+  });
+  return { ids, list: cl.map(c => ({ id: c.id, count: c.members.length, first: c.members[0], pattern: consensus(c.members.map(b => strs[b]), mode) })) };
+}
+function mainTwoBar(ids, list) {
+  const f = new Map();
+  for (let b = 0; b + 1 < ids.length; b += 2) if (ids[b] && ids[b + 1]) { const k = ids[b] + ids[b + 1]; f.set(k, (f.get(k) || 0) + 1); }
+  let best = null, bc = 0; for (const [k, c] of f) if (c > bc) { bc = c; best = k; }
+  const pat = id => (list.find(x => x.id === id) || {}).pattern || '.'.repeat(16);
+  if (!best) { const top = list.slice().sort((a, b) => b.count - a.count)[0]; return top ? top.pattern + top.pattern : ''; }
+  return pat(best[0]) + pat(best[1]);
 }
 function grooveStats(g) {
   const k = g.kick, s = g.snare, h = g.hat, tags = [];
   if ([0, 4, 8, 12].every(i => k[i] >= 0.6)) tags.push('four-on-the-floor');
   if (s[4] >= 0.5 && s[12] >= 0.5) tags.push('backbeat');
   else if (s[8] >= 0.5 && s[4] < 0.3 && s[12] < 0.3) tags.push('half-time');
-  if ([2, 6, 10, 14].every(i => h[i] >= 0.5)) tags.push('offbeat hats');
+  if ([2, 6, 10, 14].every(i => g.ohat[i] >= 0.5)) tags.push('offbeat open hats');
+  else if ([2, 6, 10, 14].every(i => h[i] >= 0.5)) tags.push('offbeat hats');
   if (h.filter(v => v >= 0.4).length >= 12) tags.push('16th hats');
   else if (h.filter((v, i) => i % 2 === 0 && v >= 0.4).length >= 7) tags.push('8th hats');
-  const W = [0, 3, 2, 3, 1, 3, 2, 3, 0.5, 3, 2, 3, 1, 3, 2, 3];
-  let sy = 0, tot = 0;
+  if (g.chank.filter(v => v >= 0.4).length >= 8) tags.push('busy stabs / chank');
+  else if ([2, 6, 10, 14].filter(i => g.chank[i] >= 0.4).length >= 3) tags.push('offbeat stabs');
+  if (g.perc.filter(v => v >= 0.3).length >= 4) tags.push('percussion layer');
+  const W = [0, 3, 2, 3, 1, 3, 2, 3, 0.5, 3, 2, 3, 1, 3, 2, 3]; let sy = 0, tot = 0;
   for (let i = 0; i < 16; i++) { const v = k[i] + s[i]; tot += v; if (W[i] >= 3) sy += v; else if (W[i] >= 2) sy += 0.5 * v; }
   const syncopation = tot > 0 ? +(sy / tot).toFixed(2) : 0;
   if (syncopation > 0.35) tags.push('syncopated');
   if (!tags.some(t => ['four-on-the-floor', 'backbeat', 'half-time'].includes(t)) && k.some(v => v > 0.3)) tags.push('broken / breakbeat');
   return { tags, syncopation };
 }
-function analyzeDrums(on, frameTime, beatTimes, phase, nBars) {
-  const hits = { kick: [], snare: [], hat: [] };
-  for (const k in hits) on[k].frames.forEach((f, j) => {
-    const g = locateInGrid(frameTime(f), beatTimes, phase);
-    if (g && g.bar < nBars) { g.strength = on[k].strength[j]; hits[k].push(g); }
-  });
-  const pool = hits.hat.length >= 32 ? hits.hat : hits.kick.concat(hits.snare, hits.hat);
-  const e8 = [], e16 = [];
-  for (const h of pool) { const f = h.frac;
-    if (f > 0.42 && f < 0.7) e8.push(f); else if (f > 0.12 && f <= 0.42) e16.push(f / 0.5); else if (f >= 0.7 && f < 0.92) e16.push((f - 0.5) / 0.5); }
-  const swing8 = e8.length >= 8 ? Math.round(median(e8) * 100) : 50;
-  const swing16 = e16.length >= 8 ? Math.round(median(e16) * 100) : 50;
-  const main = drumGridForBars(hits, 0, nBars), st = grooveStats(main.grid);
-  const total = hits.kick.length + hits.snare.length + hits.hat.length;
-  return { hits, swing8, swing16, ...main, ...st, density: +(total / Math.max(1, nBars * 4)).toFixed(2) };
+function computeFeel(hits, bpm) {
+  const beat = 60 / bpm, parts = {};
+  const onKick = hits.kick.filter(h => h.step % 4 === 0).map(h => h.off);
+  let ref = onKick.length >= 8 ? median(onKick) : median([].concat(...Object.values(hits).map(l => l.filter(h => h.step % 4 === 0).map(h => h.off))));
+  if (!isFinite(ref)) ref = 0;
+  for (const k in hits) {
+    const L = hits[k]; if (L.length < 8) { parts[k] = null; continue; }
+    const pos = [[], [], [], []]; L.forEach(h => pos[h.step % 4].push(h.off - ref));
+    const even = pos[0].concat(pos[2]), odd = pos[1].concat(pos[3]);
+    const sw16 = even.length >= 6 && odd.length >= 6 ? 50 + (median(odd) - median(even)) / (beat / 2) * 100 : null;
+    const sw8 = pos[0].length >= 6 && pos[2].length >= 6 ? 50 + (median(pos[2]) - median(pos[0])) / beat * 100 : null;
+    const vel = new Array(16).fill(0), vc = new Array(16).fill(0); L.forEach(h => { vel[h.step] += h.vel; vc[h.step]++; });
+    parts[k] = { offsetMs: +(median(L.map(h => h.off - ref)) * 1000).toFixed(1), byPosMs: pos.map(a => (a.length >= 6 ? +(median(a) * 1000).toFixed(1) : null)),
+      swing16: sw16 === null ? null : Math.round(sw16), swing8: sw8 === null ? null : Math.round(sw8), hits: L.length,
+      velByStep: vel.map((v, i) => (vc[i] ? +(v / vc[i]).toFixed(1) : 0)) };
+  }
+  return { refMs: +(ref * 1000).toFixed(1), parts };
 }
+
+/* ======================= HARMONY ======================= */
 function detectKey(chroma, nFrames) {
   const g = new Float64Array(12); for (let t = 0; t < nFrames; t++) for (let p = 0; p < 12; p++) g[p] += chroma[t * 12 + p];
-  const MAJ = [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88];
-  const MIN = [6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17];
+  const MAJ = [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88], MIN = [6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17];
   const pear = (prof, r) => { let ma = 0, mb = 0; for (let i = 0; i < 12; i++) { ma += g[(i + r) % 12]; mb += prof[i]; } ma /= 12; mb /= 12;
-    let num = 0, da = 0, db = 0; for (let i = 0; i < 12; i++) { const a = g[(i + r) % 12] - ma, b = prof[i] - mb; num += a * b; da += a * a; db += b * b; }
-    return num / (Math.sqrt(da * db) || 1); };
+    let num = 0, da = 0, db = 0; for (let i = 0; i < 12; i++) { const a = g[(i + r) % 12] - ma, b = prof[i] - mb; num += a * b; da += a * a; db += b * b; } return num / (Math.sqrt(da * db) || 1); };
   const c = []; for (let r = 0; r < 12; r++) { c.push({ tonic: r, mode: 'major', r: pear(MAJ, r) }); c.push({ tonic: r, mode: 'minor', r: pear(MIN, r) }); }
   c.sort((a, b) => b.r - a.r);
-  const best = c[0], majNum = pc => ((pc * 7) % 12 + 7) % 12 + 1;
-  const camelot = best.mode === 'major' ? majNum(best.tonic) + 'B' : majNum((best.tonic + 3) % 12) + 'A';
-  return { tonic: best.tonic, mode: best.mode, name: NOTE_NAMES[best.tonic] + ' ' + best.mode, camelot,
-    confidence: +(best.r - c[1].r).toFixed(3), correlation: +best.r.toFixed(3),
-    alternatives: c.slice(1, 3).map(x => NOTE_NAMES[x.tonic] + ' ' + x.mode) };
+  const best = c[0], t = best.tonic, majNum = pc => ((pc * 7) % 12 + 7) % 12 + 1;
+  let scale = best.mode;
+  if (best.mode === 'minor' && g[(t + 9) % 12] > 1.15 * g[(t + 8) % 12]) scale = 'dorian';
+  if (best.mode === 'major' && g[(t + 10) % 12] > 1.15 * g[(t + 11) % 12]) scale = 'mixolydian';
+  const camelot = best.mode === 'major' ? majNum(t) + 'B' : majNum((t + 3) % 12) + 'A';
+  return { tonic: t, mode: best.mode, scale, name: NOTE_NAMES[t] + ' ' + best.mode, camelot, confidence: +(best.r - c[1].r).toFixed(3),
+    correlation: +best.r.toFixed(3), alternatives: c.slice(1, 3).map(x => NOTE_NAMES[x.tonic] + ' ' + x.mode) };
 }
+const CHORD_Q = [['', [0, 4, 7]], ['m', [0, 3, 7]], ['7', [0, 4, 7, 10]], ['maj7', [0, 4, 7, 11]], ['m7', [0, 3, 7, 10]]];
+function parseChord(l) { if (!l || l === 'N') return null; const m = /^([A-G]#?)(.*)$/.exec(l); return m ? { root: NOTE_NAMES.indexOf(m[1]), q: m[2] } : null; }
 function romanNumeral(label, key) {
-  if (!label || label === 'N') return 'N';
-  const minor = label.endsWith('m'), root = NOTE_NAMES.indexOf(minor ? label.slice(0, -1) : label), iv = (root - key.tonic + 12) % 12;
-  const MAJ = ['I', 'bII', 'II', 'bIII', 'III', 'IV', '#IV', 'V', 'bVI', 'VI', 'bVII', 'VII'];
-  const MIN = ['I', 'bII', 'II', 'III', '#III', 'IV', '#IV', 'V', 'VI', '#VI', 'VII', '#VII'];
+  const c = parseChord(label); if (!c) return 'N';
+  const iv = (c.root - key.tonic + 12) % 12, minorish = c.q === 'm' || c.q === 'm7';
+  const MAJ = ['I', 'bII', 'II', 'bIII', 'III', 'IV', '#IV', 'V', 'bVI', 'VI', 'bVII', 'VII'], MIN = ['I', 'bII', 'II', 'III', '#III', 'IV', '#IV', 'V', 'VI', '#VI', 'VII', '#VII'];
   const r = (key.mode === 'major' ? MAJ : MIN)[iv];
-  return minor ? r.toLowerCase() : r;
+  return (minorish ? r.toLowerCase() : r) + (c.q === '7' || c.q === 'm7' ? '7' : c.q === 'maj7' ? 'maj7' : '');
 }
 function detectChords(chromaB, beatTimes, key, bars, duration) {
-  const nb = beatTimes.length, labels = ['N'], tpl = [null];
-  for (let r = 0; r < 12; r++) { labels.push(NOTE_NAMES[r]); tpl.push([r, (r + 4) % 12, (r + 7) % 12]); labels.push(NOTE_NAMES[r] + 'm'); tpl.push([r, (r + 3) % 12, (r + 7) % 12]); }
-  if (!nb) return { beats: [], segments: [], barChords: [], loops: [] };
-  const S = labels.length, K = 10, stay = Math.log(0.8), move = Math.log(0.2 / (S - 1)), inv = 1 / Math.sqrt(3);
-  const em = new Float32Array(nb * S);
+  const nb = beatTimes.length, labels = ['N'], tpl = [null], pen = [0];
+  for (let r = 0; r < 12; r++) for (const [suf, ivs] of CHORD_Q) {
+    const w = ivs.map((iv, i) => [(r + iv) % 12, i < 2 ? 1 : 0.8]), nrm = Math.sqrt(w.reduce((a, x) => a + x[1] * x[1], 0));
+    labels.push(NOTE_NAMES[r] + suf); tpl.push(w.map(([p, v]) => [p, v / nrm])); pen.push(ivs.length > 3 ? 0.04 : 0);
+  }
+  if (!nb) return { beats: [], segments: [], barChords: [], loops: [], types: {} };
+  const S = labels.length, K = 10, stay = Math.log(0.8), move = Math.log(0.2 / (S - 1)), em = new Float32Array(nb * S);
   for (let i = 0; i < nb; i++) { const o = i * 12; em[i * S] = K * 0.55;
-    for (let s = 1; s < S; s++) { const t = tpl[s]; em[i * S + s] = K * inv * (chromaB[o + t[0]] + chromaB[o + t[1]] + chromaB[o + t[2]]); } }
+    for (let s = 1; s < S; s++) { let v = 0; for (const [p, w] of tpl[s]) v += w * chromaB[o + p]; em[i * S + s] = K * (v - pen[s]); } }
   let prev = em.slice(0, S); const bp = new Uint8Array(nb * S);
   for (let i = 1; i < nb; i++) {
     let bq = 0; for (let q = 1; q < S; q++) if (prev[q] > prev[bq]) bq = q;
@@ -502,129 +567,127 @@ function detectChords(chromaB, beatTimes, key, bars, duration) {
     let best = 'N', bc = 0; for (const l in c) if (c[l] > bc) { bc = c[l]; best = l; } return best; });
   const loops = [];
   for (const L of [4, 2]) { const f = new Map();
-    for (let i = 0; i + L <= barChords.length; i += L) { const seq = barChords.slice(i, i + L);
-      if (seq.includes('N') || new Set(seq).size < 2) continue; const k = seq.join(' '); f.set(k, (f.get(k) || 0) + 1); }
+    for (let i = 0; i + L <= barChords.length; i += L) { const seq = barChords.slice(i, i + L); if (seq.includes('N') || new Set(seq).size < 2) continue; const k = seq.join(' '); f.set(k, (f.get(k) || 0) + 1); }
     for (const [k, c] of f) if (c >= 2) { const ch = k.split(' '); loops.push({ chords: ch, roman: ch.map(x => romanNumeral(x, key)), bars: L, count: c }); } }
   loops.sort((a, b) => b.count * b.bars - a.count * a.bars);
-  return { beats: path, segments, barChords, loops: loops.slice(0, 6) };
+  const types = { maj: 0, min: 0, dom7: 0, maj7: 0, min7: 0 }, QN = { '': 'maj', m: 'min', '7': 'dom7', maj7: 'maj7', m7: 'min7' }; let tc = 0;
+  path.forEach(l => { const c = parseChord(l); if (c) { types[QN[c.q]]++; tc++; } });
+  for (const k in types) types[k] = +(types[k] / (tc || 1)).toFixed(3);
+  return { beats: path, segments, barChords, loops: loops.slice(0, 6), types };
 }
-function pitchTrack(f0, sal, gate, thrFrac) {
-  const thr = percentile(sal, 0.95) * thrFrac, out = new Float32Array(f0.length);
-  for (let t = 0; t < f0.length; t++) out[t] = sal[t] > thr && gate[t] && !isNaN(f0[t]) ? f0[t] : NaN;
-  return out;
-}
+
+/* ======================= PITCH: melody, bass, lead ======================= */
+function pitchTrack(f0, sal, gate, thrFrac) { const thr = percentile(sal, 0.95) * thrFrac, out = new Float32Array(f0.length);
+  for (let t = 0; t < f0.length; t++) out[t] = sal[t] > thr && gate[t] && !isNaN(f0[t]) ? f0[t] : NaN; return out; }
 function f0ToNotes(midi, fps, frameTime, minDur) {
   const n = midi.length, q = new Float32Array(n);
   for (let t = 0; t < n; t++) { if (isNaN(midi[t])) { q[t] = NaN; continue; }
     const w = []; for (let d = -2; d <= 2; d++) { const v = midi[t + d]; if (v !== undefined && !isNaN(v)) w.push(v); }
     w.sort((a, b) => a - b); q[t] = Math.round(w[w.length >> 1]); }
   const notes = []; let cur = null, gap = 0;
-  for (let t = 0; t <= n; t++) {
-    const m = t < n ? q[t] : NaN;
+  for (let t = 0; t <= n; t++) { const m = t < n ? q[t] : NaN;
     if (cur && m === cur.pitch) { cur.endF = t; gap = 0; continue; }
     if (cur && isNaN(m) && gap < 2 && t < n) { gap++; continue; }
     if (cur) { const dur = (cur.endF - cur.startF + 1) / fps;
-      if (dur >= minDur) notes.push({ time: +frameTime(cur.startF).toFixed(3), dur: +dur.toFixed(3), midi: cur.pitch, name: midiName(cur.pitch) });
-      cur = null; }
-    gap = 0;
-    if (!isNaN(m)) cur = { pitch: m, startF: t, endF: t };
-  }
+      if (dur >= minDur) notes.push({ time: +frameTime(cur.startF).toFixed(3), dur: +dur.toFixed(3), midi: cur.pitch, name: midiName(cur.pitch) }); cur = null; }
+    gap = 0; if (!isNaN(m)) cur = { pitch: m, startF: t, endF: t }; }
   return notes;
 }
 function findMotifs(notes, len = 4, maxGap = 0.6) {
   const res = new Map();
-  for (let i = 0; i + len < notes.length; i++) {
-    let ok = true; const iv = [];
+  for (let i = 0; i + len < notes.length; i++) { let ok = true; const iv = [];
     for (let j = i; j < i + len; j++) { const a = notes[j], b = notes[j + 1]; if (b.time - (a.time + a.dur) > maxGap || a.dur > 1.5) { ok = false; break; } iv.push(b.midi - a.midi); }
     if (!ok || iv.every(v => v === 0)) continue;
-    const key = iv.join(',');
-    let e = res.get(key); if (!e) { e = { intervals: iv, occ: [], last: -Infinity }; res.set(key, e); }
-    if (i - e.last >= len) { e.occ.push(i); e.last = i; }
-  }
-  return [...res.values()].filter(e => e.occ.length >= 3)
-    .map(e => ({ length: len + 1, intervals: e.intervals, count: e.occ.length, times: e.occ.map(i => notes[i].time),
-      example: notes.slice(e.occ[0], e.occ[0] + len + 1).map(n => n.name) }))
-    .sort((a, b) => b.count - a.count).slice(0, 8);
+    const key = iv.join(','); let e = res.get(key); if (!e) { e = { intervals: iv, occ: [], last: -Infinity }; res.set(key, e); }
+    if (i - e.last >= len) { e.occ.push(i); e.last = i; } }
+  return [...res.values()].filter(e => e.occ.length >= 3).map(e => ({ length: len + 1, intervals: e.intervals, count: e.occ.length,
+    times: e.occ.map(i => notes[i].time), example: notes.slice(e.occ[0], e.occ[0] + len + 1).map(n => n.name) })).sort((a, b) => b.count - a.count).slice(0, 8);
 }
 function analyzeMelody(track, fps, frameTime) {
   const notes = f0ToNotes(track, fps, frameTime, 0.09);
   if (notes.length < 4) return { notes, stats: null, motifs: [] };
   const mids = notes.map(n => n.midi), iv = [];
   for (let i = 1; i < notes.length; i++) if (notes[i].time - (notes[i - 1].time + notes[i - 1].dur) < 0.6) iv.push(notes[i].midi - notes[i - 1].midi);
-  const pc = new Array(12).fill(0); notes.forEach(n => (pc[n.midi % 12] += n.dur)); const pcs = pc.reduce((a, b) => a + b, 0) || 1;
   let voiced = 0; for (const v of track) if (!isNaN(v)) voiced++;
   const ni = Math.max(1, iv.length), lo = Math.min(...mids), hi = Math.max(...mids);
-  const stats = {
-    range: { low: midiName(lo), high: midiName(hi), semitones: hi - lo },
-    stepwise: +(iv.filter(v => v !== 0 && Math.abs(v) <= 2).length / ni).toFixed(2),
-    repeatedNotes: +(iv.filter(v => v === 0).length / ni).toFixed(2),
-    leaps: +(iv.filter(v => Math.abs(v) >= 5).length / ni).toFixed(2),
-    ascending: +(iv.filter(v => v > 0).length / ni).toFixed(2),
-    notesPerSecond: +(notes.length / Math.max(1, voiced / fps)).toFixed(2),
-    voicedRatio: +(voiced / track.length).toFixed(2),
-    pitchClasses: pc.map(v => +(v / pcs).toFixed(3)),
-  };
+  const stats = { range: { low: midiName(lo), high: midiName(hi), semitones: hi - lo },
+    stepwise: +(iv.filter(v => v !== 0 && Math.abs(v) <= 2).length / ni).toFixed(2), repeatedNotes: +(iv.filter(v => v === 0).length / ni).toFixed(2),
+    leaps: +(iv.filter(v => Math.abs(v) >= 5).length / ni).toFixed(2), ascending: +(iv.filter(v => v > 0).length / ni).toFixed(2),
+    notesPerSecond: +(notes.length / Math.max(1, voiced / fps)).toFixed(2), voicedRatio: +(voiced / track.length).toFixed(2) };
   const seen = new Set(), motifs = [];
   for (const m of [...findMotifs(notes, 6), ...findMotifs(notes, 4)]) { const k = m.intervals.join(','); if (!seen.has(k)) { seen.add(k); motifs.push(m); } }
   return { notes, stats, motifs: motifs.slice(0, 8) };
 }
-function analyzeBass(track, fps, frameTime, beatTimes, phase, nBars, key) {
-  const notes = f0ToNotes(track, fps, frameTime, 0.07);
-  const cnt = new Float32Array(16), barsWith = new Set(), deg = new Float32Array(12);
-  for (const nt of notes) { const g = locateInGrid(nt.time, beatTimes, phase);
-    if (g && g.bar < nBars) { cnt[g.step]++; barsWith.add(g.bar); } deg[((nt.midi - key.tonic) % 12 + 12) % 12] += nt.dur; }
-  const act = barsWith.size || 1, grid = Array.from(cnt, v => +Math.min(1, v / act).toFixed(2));
-  const DEG = ['1', 'b2', '2', 'b3', '3', '4', '#4', '5', 'b6', '6', 'b7', '7'];
-  const degrees = [...deg].map((v, i) => ({ d: DEG[i], v })).filter(x => x.v > 0).sort((a, b) => b.v - a.v).slice(0, 4).map(x => x.d);
-  const mids = notes.map(n => n.midi);
-  return { notes, grid, pattern: grid.map(p => (p >= 0.5 ? 'x' : p >= 0.25 ? 'o' : '.')).join(''), degrees,
-    range: mids.length ? { low: midiName(Math.min(...mids)), high: midiName(Math.max(...mids)) } : null };
+function bassBars(notes, loc, nBars, chordAt, key, stepDur) {
+  const ev = [];
+  for (const n of notes) { const g = loc(n.time); if (!g || g.bar >= nBars) continue;
+    const c = parseChord(chordAt(g.beat)), root = c ? c.root : key.tonic, iv = ((n.midi - root) % 12 + 12) % 12;
+    let nr = null; for (let j = 1; j <= 2; j++) { const c2 = parseChord(chordAt(g.beat + j)); if (c2 && c2.root !== root) { nr = c2.root; break; } }
+    ev.push({ n, g, iv, nr }); }
+  const low = new Array(nBars).fill(Infinity);
+  for (const e of ev) if (e.iv === 0) for (let b = Math.max(0, e.g.bar - 2); b <= Math.min(nBars - 1, e.g.bar + 2); b++) low[b] = Math.min(low[b], e.n.midi);
+  const MAP = { 0: '0', 2: '2', 3: '3', 4: '3', 5: '4', 7: '5', 9: '6', 10: 'b', 11: 'b' };
+  const strs = Array.from({ length: nBars }, () => new Array(16).fill('.')), per = Array.from({ length: nBars }, () => []), letters = {};
+  for (const e of ev) {
+    let ch;
+    if (e.iv === 0) ch = e.n.midi >= low[e.g.bar] + 12 ? 'o' : '0';
+    else if (e.nr !== null && ((e.nr - e.n.midi) % 12 + 12) % 12 === 1) ch = 'L';
+    else ch = MAP[e.iv] || '*';
+    const len = Math.max(1, Math.round(e.n.dur / stepDur)), row = strs[e.g.bar];
+    row[e.g.step] = ch; per[e.g.bar].push([e.g.step, e.n.midi, len, ch]); letters[ch] = (letters[ch] || 0) + 1;
+    for (let s = 1; s < len && e.g.step + s < 16; s++) if (row[e.g.step + s] === '.') row[e.g.step + s] = '-';
+  }
+  const tot = Object.values(letters).reduce((a, b) => a + b, 0) || 1; for (const k in letters) letters[k] = +(letters[k] / tot).toFixed(3);
+  return { strs: strs.map(a => (a.some(DIG) ? a.join('') : '')), notes: per, letters };
+}
+function leadBars(notes, loc, nBars, key, stepDur) {
+  const CH = '0123456789te', strs = Array.from({ length: nBars }, () => new Array(16).fill('.')), per = Array.from({ length: nBars }, () => []);
+  for (const n of notes) { const g = loc(n.time); if (!g || g.bar >= nBars) continue;
+    const ch = CH[((n.midi - key.tonic) % 12 + 12) % 12], len = Math.max(1, Math.round(n.dur / stepDur)), row = strs[g.bar];
+    row[g.step] = ch; per[g.bar].push([g.step, n.midi, len, ch]);
+    for (let s = 1; s < len && g.step + s < 16; s++) if (row[g.step + s] === '.') row[g.step + s] = '-'; }
+  return { strs: strs.map(a => (a.some(DIG) ? a.join('') : '')), notes: per };
 }
 function beatPitchClass(track, sal, beatFrames, nFrames) {
   const nb = beatFrames.length, out = new Float32Array(nb * 12);
-  for (let i = 0; i < nb; i++) {
-    const s = beatFrames[i], e = i + 1 < nb ? beatFrames[i + 1] : Math.min(nFrames, s + (i > 0 ? s - beatFrames[i - 1] : 20));
-    for (let f = s; f < e && f < nFrames; f++) { const m = track[f]; if (!isNaN(m)) out[i * 12 + (((Math.round(m) % 12) + 12) % 12)] += sal[f]; }
-  }
+  for (let i = 0; i < nb; i++) { const s = beatFrames[i], e = i + 1 < nb ? beatFrames[i + 1] : Math.min(nFrames, s + (i > 0 ? s - beatFrames[i - 1] : 20));
+    for (let f = s; f < e && f < nFrames; f++) { const m = track[f]; if (!isNaN(m)) out[i * 12 + (((Math.round(m) % 12) + 12) % 12)] += sal[f]; } }
   return l2rows(out, nb, 12);
 }
 
-/* ======================= STEMS ======================= */
+/* ======================= STEMS (HPSS + stereo masks, one pass) ======================= */
 const STEM_NAMES = ['drums', 'bass', 'vocals', 'other'];
 function pitchSalience(spec, binHz, nBins, lo, hi, nH) {
   let best = 0, bestM = NaN;
-  for (let m = lo; m <= hi; m += 1 / 3) {
-    const f0 = 440 * Math.pow(2, (m - 69) / 12); let s = 0, w = 1;
-    for (let h = 1; h <= nH; h++) { const fb = h * f0 / binHz; if (fb >= nBins - 1) break;
-      const i = fb | 0, fr = fb - i; s += w * (spec[i] * (1 - fr) + spec[i + 1] * fr); w *= 0.8; }
-    if (s > best) { best = s; bestM = m; }
-  }
+  for (let m = lo; m <= hi; m += 1 / 3) { const f0 = 440 * Math.pow(2, (m - 69) / 12); let s = 0, w = 1;
+    for (let h = 1; h <= nH; h++) { const fb = h * f0 / binHz; if (fb >= nBins - 1) break; const i = fb | 0, fr = fb - i; s += w * (spec[i] * (1 - fr) + spec[i + 1] * fr); w *= 0.8; }
+    if (s > best) { best = s; bestM = m; } }
   return { midi: bestM, sal: best };
 }
 function separateStems(left, right, midMag, nFrames, nBins, opt) {
   const { sr, nfft, hop, render, onProgress } = opt;
-  const half = nfft >> 1, binHz = sr / nfft, len = left.length;
-  const fft = new FFT(nfft), win = hann(nfft);
+  const half = nfft >> 1, binHz = sr / nfft, len = left.length, fft = new FFT(nfft), win = hann(nfft);
   const re = new Float32Array(nfft), im = new Float32Array(nfft), zr = new Float32Array(nfft), zi = new Float32Array(nfft);
   const mr = new Float32Array(nBins), mi = new Float32Array(nBins), side = new Float32Array(nBins);
   const TM = 6, FM = 6, tbuf = new Float32Array(2 * TM + 1), fbuf = new Float32Array(2 * FM + 1);
   const ramp = (f, a, b) => (f <= a ? 0 : f >= b ? 1 : 0.5 - 0.5 * Math.cos(Math.PI * (f - a) / (b - a)));
   const low = new Float32Array(nBins), vband = new Float32Array(nBins);
   for (let k = 0; k < nBins; k++) { const f = k * binHz; low[k] = 1 - ramp(f, 140, 280); vband[k] = ramp(f, 180, 350) * (1 - ramp(f, 5500, 9000)); }
-  const kLo = Math.round(30 / binHz), kKick = Math.round(130 / binHz), kSn0 = Math.round(180 / binHz), kSn1 = Math.round(3500 / binHz), kHat = Math.round(6000 / binHz);
+  const R = f => Math.round(f / binHz);
+  const kLo = R(30), kKick = R(130), kP0 = R(150), kP1 = R(700), kSn0 = R(1000), kSn1 = R(5000), kHat = R(6000), kC0 = R(500), kC1 = R(4000);
+  const EDGES = [20, 60, 120, 250, 500, 1000, 2000, 4000, 8000, 1e9], bandOf = new Int8Array(nBins).fill(-1);
+  for (let k = 0; k < nBins; k++) { const f = k * binHz; for (let b = 0; b < 9; b++) if (f >= EDGES[b] && f < EDGES[b + 1]) bandOf[k] = b; }
+  const tonal = {}; for (const s of STEM_NAMES) tonal[s] = new Float64Array(9); const midB = new Float64Array(9), sideB = new Float64Array(9);
   const energy = {}; for (const s of STEM_NAMES) energy[s] = new Float32Array(nFrames);
-  const kick = new Float32Array(nFrames), snare = new Float32Array(nFrames), hat = new Float32Array(nFrames);
-  const melF0 = new Float32Array(nFrames).fill(NaN), melSal = new Float32Array(nFrames);
-  const bassF0 = new Float32Array(nFrames).fill(NaN), bassSal = new Float32Array(nFrames);
+  const kick = new Float32Array(nFrames), snare = new Float32Array(nFrames), hat = new Float32Array(nFrames), perc = new Float32Array(nFrames), chank = new Float32Array(nFrames);
+  const melF0 = new Float32Array(nFrames).fill(NaN), melSal = new Float32Array(nFrames), bassF0 = new Float32Array(nFrames).fill(NaN), bassSal = new Float32Array(nFrames);
   const audio = render ? { drums: new Float32Array(len), bass: new Float32Array(len), vocals: new Float32Array(len), other: new Float32Array(len) } : null;
   const wD = new Float32Array(nBins), wB = new Float32Array(nBins), wV = new Float32Array(nBins), wO = new Float32Array(nBins);
   const melSpec = new Float32Array(nBins), bassSpec = new Float32Array(nBins), OLA = 1 / 1.5;
   function synthPair(wA, wBb, outA, outB, off) {
     zr[0] = wA[0] * mr[0]; zi[0] = wBb[0] * mr[0]; zr[half] = wA[half] * mr[half]; zi[half] = wBb[half] * mr[half];
-    for (let k = 1; k < half; k++) {
-      const Ar = wA[k] * mr[k], Ai = wA[k] * mi[k], Br = wBb[k] * mr[k], Bi = wBb[k] * mi[k];
-      zr[k] = Ar - Bi; zi[k] = Ai + Br; zr[nfft - k] = Ar + Bi; zi[nfft - k] = Br - Ai;
-    }
+    for (let k = 1; k < half; k++) { const Ar = wA[k] * mr[k], Ai = wA[k] * mi[k], Br = wBb[k] * mr[k], Bi = wBb[k] * mi[k];
+      zr[k] = Ar - Bi; zi[k] = Ai + Br; zr[nfft - k] = Ar + Bi; zi[nfft - k] = Br - Ai; }
     fft.inverse(zr, zi);
     for (let i = 0; i < nfft; i++) { const j = off + i; if (j >= len) break; const w = win[i] * OLA; outA[j] += zr[i] * w; outB[j] += zi[i] * w; }
   }
@@ -638,7 +701,7 @@ function separateStems(left, right, midMag, nFrames, nBins, opt) {
       mr[k] = 0.5 * (Lr + Rr); mi[k] = 0.5 * (Li + Ri);
       const sr_ = 0.5 * (Lr - Rr), si = 0.5 * (Li - Ri); side[k] = Math.sqrt(sr_ * sr_ + si * si);
     }
-    let eD = 0, eB = 0, eV = 0, eO = 0, ek = 0, es = 0, eh = 0;
+    let eD = 0, eB = 0, eV = 0, eO = 0, ek = 0, es = 0, eh = 0, ep = 0, ec = 0;
     for (let k = 0; k < nBins; k++) {
       for (let d = -TM, j = 0; d <= TM; d++, j++) { let tt = t + d; if (tt < 0) tt = 0; else if (tt >= nFrames) tt = nFrames - 1; tbuf[j] = midMag[tt * nBins + k]; }
       const H = medianSmall(tbuf, 2 * TM + 1);
@@ -648,40 +711,40 @@ function separateStems(left, right, midMag, nFrames, nBins, opt) {
       let c = 1 - side[k] / (m + 1e-9); if (c < 0) c = 0; c *= c;
       const lw = low[k], vv = mh * (1 - lw) * vband[k] * c;
       wD[k] = mp; wB[k] = mh * lw; wV[k] = vv; wO[k] = mh * (1 - lw) - vv;
-      const d_ = mp * m, b_ = wB[k] * m, v_ = vv * m, o_ = wO[k] * m;
-      eD += d_ * d_; eB += b_ * b_; eV += v_ * v_; eO += o_ * o_;
-      if (k >= kLo && k <= kKick) ek += d_ * d_; else if (k >= kSn0 && k <= kSn1) es += d_ * d_;
-      if (k >= kHat) eh += d_ * d_;
+      const d_ = mp * m, b_ = wB[k] * m, v_ = vv * m, o_ = wO[k] * m, d2 = d_ * d_, b2 = b_ * b_, v2 = v_ * v_, o2 = o_ * o_;
+      eD += d2; eB += b2; eV += v2; eO += o2;
+      if (k >= kLo && k <= kKick) ek += d2;
+      if (k >= kP0 && k <= kP1) ep += d2;
+      if (k >= kSn0 && k <= kSn1) es += d2;
+      if (k >= kHat) eh += d2;
+      if (k >= kC0 && k <= kC1) ec += o2;
+      const bi = bandOf[k];
+      if (bi >= 0) { tonal.drums[bi] += d2; tonal.bass[bi] += b2; tonal.vocals[bi] += v2; tonal.other[bi] += o2; midB[bi] += m * m; sideB[bi] += side[k] * side[k]; }
       melSpec[k] = v_ + 0.35 * o_;
       bassSpec[k] = mh * m * (lw + 0.4 * (1 - lw));
     }
     energy.drums[t] = eD; energy.bass[t] = eB; energy.vocals[t] = eV; energy.other[t] = eO;
-    kick[t] = ek; snare[t] = es; hat[t] = eh;
+    kick[t] = ek; snare[t] = es; hat[t] = eh; perc[t] = ep; chank[t] = ec;
     const mp_ = pitchSalience(melSpec, binHz, nBins, 45, 84, 6); melF0[t] = mp_.midi; melSal[t] = mp_.sal;
     const bp_ = pitchSalience(bassSpec, binHz, nBins, 28, 55, 4); bassF0[t] = bp_.midi; bassSal[t] = bp_.sal;
     if (audio) { synthPair(wD, wB, audio.drums, audio.bass, off); synthPair(wV, wO, audio.vocals, audio.other, off); }
     if (onProgress && (t & 127) === 0) onProgress(t / nFrames);
   }
-  return { energy, kick, snare, hat, melF0, melSal, bassF0, bassSal, audio };
+  return { energy, kick, snare, hat, perc, chank, melF0, melSal, bassF0, bassSal, audio, tonal, midB, sideB };
 }
 
 /* ======================= STRUCTURE ======================= */
-function diagSmooth(S, n, w) {
-  const out = new Float32Array(n * n);
-  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { let s = 0, c = 0;
-    for (let d = 0; d < w; d++) { if (i + d >= n || j + d >= n) break; s += S[(i + d) * n + j + d]; c++; } out[i * n + j] = s / c; }
-  return out;
-}
-function checkerboard(S, n, L) {
-  const nov = new Float32Array(n), g = new Float32Array(2 * L);
+function diagSmooth(S, n, w) { const out = new Float32Array(n * n);
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { let s = 0, c = 0; for (let d = 0; d < w; d++) { if (i + d >= n || j + d >= n) break; s += S[(i + d) * n + j + d]; c++; } out[i * n + j] = s / c; }
+  return out; }
+function checkerboard(S, n, L) { const nov = new Float32Array(n), g = new Float32Array(2 * L);
   for (let a = -L; a < L; a++) { const x = (a + 0.5) / L; g[a + L] = Math.exp(-4 * x * x); }
   for (let i = 0; i < n; i++) { let s = 0, norm = 0;
     for (let a = -L; a < L; a++) { const ia = i + a; if (ia < 0 || ia >= n) continue;
       for (let b = -L; b < L; b++) { const jb = i + b; if (jb < 0 || jb >= n) continue;
         const k = g[a + L] * g[b + L] * ((a < 0) === (b < 0) ? 1 : -1); s += k * S[ia * n + jb]; norm += Math.abs(k); } }
     nov[i] = norm > 0 ? Math.max(0, s / norm) : 0; }
-  return nov;
-}
+  return nov; }
 function segSim(S, n, a, b) {
   const la = a.b1 - a.b0, lb = b.b1 - b.b0; if (la <= 0 || lb <= 0) return 0;
   const [p, q] = la <= lb ? [a, b] : [b, a], m = Math.min(la, lb), lq = q.b1 - q.b0; let best = -Infinity;
@@ -693,9 +756,7 @@ function segSim(S, n, a, b) {
 function analyzeStructure({ chromaB, mfccB, beatLevel, beatTimes, phase, duration }) {
   const n = beatTimes.length, S = new Float32Array(n * n);
   for (let i = 0; i < n; i++) for (let j = i; j < n; j++) { const v = 0.5 * dot(chromaB, i, j, 12) + 0.5 * dot(mfccB, i, j, 12); S[i * n + j] = v; S[j * n + i] = v; }
-  const Ss = diagSmooth(S, n, 4);
-  const nov = checkerboard(Ss, n, Math.max(2, Math.min(16, Math.floor(n / 4))));
-  const en = new Float32Array(n);
+  const Ss = diagSmooth(S, n, 4), nov = checkerboard(Ss, n, Math.max(2, Math.min(16, Math.floor(n / 4)))), en = new Float32Array(n);
   for (let i = 0; i < n; i++) en[i] = Math.abs(mean(beatLevel, i, Math.min(n, i + 8)) - mean(beatLevel, Math.max(0, i - 8), i));
   const a = norm01(nov), b = norm01(en), tot = new Float32Array(n);
   for (let i = 0; i < n; i++) tot[i] = i < 4 || i > n - 4 ? 0 : a[i] + 0.6 * b[i];
@@ -705,40 +766,38 @@ function analyzeStructure({ chromaB, mfccB, beatLevel, beatTimes, phase, duratio
   const snapped = peaks.map(i => { let best = i, bd = 9;
     for (let d = -2; d <= 2; d++) { const j = i + d; if (j > 0 && j < n && isDown(j) && Math.abs(d) < bd) { bd = Math.abs(d); best = j; } }
     return { i: best, v: tot[i] }; }).sort((x, y) => y.v - x.v);
-  const chosen = [];
+  let chosen = [];
   for (const p of snapped) { if (p.i < 8 || n - p.i < 8) continue; if (chosen.every(c => Math.abs(c - p.i) >= 16)) chosen.push(p.i); }
-  chosen.sort((x, y) => x - y);
+  /* snap to a 4-bar phrase grid when close */
+  if (chosen.length) {
+    const barOf = i => (i - phase) / 4; let bestOff = 0, bestC = -1;
+    for (let o = 0; o < 4; o++) { let c = 0; for (const i of chosen) { const d = Math.abs(barOf(i) - (Math.round((barOf(i) - o) / 4) * 4 + o)); if (d <= 1) c += d < 0.5 ? 2 : 1; } if (c > bestC) { bestC = c; bestOff = o; } }
+    chosen = chosen.map(i => { const bb = barOf(i), near = Math.round((bb - bestOff) / 4) * 4 + bestOff; return Math.abs(near - bb) <= 1.01 ? phase + near * 4 : i; })
+      .filter(i => i > 4 && i < n - 4).sort((x, y) => x - y);
+    const ded = []; for (const i of chosen) if (!ded.length || i - ded[ded.length - 1] >= 16) ded.push(i); chosen = ded;
+  }
   const bounds = [0, ...chosen, n], segs = [];
-  for (let k = 0; k < bounds.length - 1; k++) { const b0 = bounds[k], b1 = bounds[k + 1];
-    segs.push({ b0, b1, start: k === 0 ? 0 : beatTimes[b0], end: b1 < n ? beatTimes[b1] : duration }); }
+  for (let k = 0; k < bounds.length - 1; k++) { const b0 = bounds[k], b1 = bounds[k + 1]; segs.push({ b0, b1, start: k === 0 ? 0 : beatTimes[b0], end: b1 < n ? beatTimes[b1] : duration }); }
   const m = segs.length, SS = new Float32Array(m * m), all = [];
   for (let i = 0; i < m; i++) for (let j = i + 1; j < m; j++) { const v = segSim(Ss, n, segs[i], segs[j]); SS[i * m + j] = SS[j * m + i] = v; all.push(v); }
   const thr2 = clamp(percentile(all, 0.6), 0.5, 0.85), ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'; let next = 0;
-  segs.forEach((s, i) => { let best = -1, bj = -1;
-    for (let j = 0; j < i; j++) if (SS[i * m + j] > best) { best = SS[i * m + j]; bj = j; }
+  segs.forEach((s, i) => { let best = -1, bj = -1; for (let j = 0; j < i; j++) if (SS[i * m + j] > best) { best = SS[i * m + j]; bj = j; }
     s.label = bj >= 0 && best >= thr2 ? segs[bj].label : ABC[next++ % 26]; });
   let lo = Infinity, hi = -Infinity; for (const v of Ss) { if (v < lo) lo = v; if (v > hi) hi = v; }
   const ssm = new Uint8Array(n * n); for (let i = 0; i < n * n; i++) ssm[i] = Math.round(255 * (Ss[i] - lo) / ((hi - lo) || 1));
-  return { sections: segs, novelty: tot, ssm: { data: ssm, n } };
+  return { sections: segs, ssm: { data: ssm, n } };
 }
 function barFeatures(bars, timeToFrame, series, onsetPeaks) {
-  const n = bars.length, out = { density: new Float32Array(n) };
-  for (const k in series) out[k] = new Float32Array(n);
-  for (let b = 0; b < n; b++) {
-    const f0 = timeToFrame(bars[b].start), f1 = Math.max(f0 + 1, timeToFrame(bars[b].end));
+  const n = bars.length, out = { density: new Float32Array(n) }; for (const k in series) out[k] = new Float32Array(n);
+  for (let b = 0; b < n; b++) { const f0 = timeToFrame(bars[b].start), f1 = Math.max(f0 + 1, timeToFrame(bars[b].end));
     for (const k in series) out[k][b] = mean(series[k], f0, f1);
-    let c = 0; for (const f of onsetPeaks) if (f >= f0 && f < f1) c++; out.density[b] = c;
-  }
+    let c = 0; for (const f of onsetPeaks) if (f >= f0 && f < f1) c++; out.density[b] = c; }
   return out;
 }
 function detectDrops(barF, bars) {
   const L = barF.low, M = barF.mix, n = L.length, out = [], medM = median(M);
-  for (let b = 2; b < n; b++) {
-    const prev = (L[b - 1] + L[b - 2]) / 2, jump = L[b] - prev, after = b + 1 < n ? (L[b] + L[b + 1]) / 2 : L[b];
-    const mixJump = M[b] - (M[b - 1] + M[b - 2]) / 2;
-    if (jump >= 6 && after - prev >= 4 && M[b] >= medM && mixJump > 0.05)
-      out.push({ bar: b, time: +bars[b].start.toFixed(3), lowJumpDb: +jump.toFixed(1), energyJump: +mixJump.toFixed(2) });
-  }
+  for (let b = 2; b < n; b++) { const prev = (L[b - 1] + L[b - 2]) / 2, jump = L[b] - prev, after = b + 1 < n ? (L[b] + L[b + 1]) / 2 : L[b], mixJump = M[b] - (M[b - 1] + M[b - 2]) / 2;
+    if (jump >= 6 && after - prev >= 4 && M[b] >= medM && mixJump > 0.05) out.push({ bar: b, time: +bars[b].start.toFixed(3), lowJumpDb: +jump.toFixed(1), energyJump: +mixJump.toFixed(2) }); }
   const res = []; for (const d of out.sort((a, b) => b.lowJumpDb - a.lowJumpDb)) if (!res.some(r => Math.abs(r.bar - d.bar) < 4)) res.push(d);
   return res.sort((a, b) => a.bar - b.bar);
 }
@@ -762,8 +821,7 @@ function detectBuildups(barF, bars, sections, drops) {
     if (barF.low[e - 1] < Math.max(...barF.low.slice(s, e)) - 4) tech.push('low-end cut before drop');
     if (sl(barF.hi) > 0.8) tech.push('riser / noise build');
     if (sl(barF.mix) > 0.02) tech.push('volume swell');
-    found.push({ startBar: s, endBar: e, start: +bars[s].start.toFixed(3), end: +bars[e].start.toFixed(3), bars: len,
-      rise: +rise.toFixed(2), dropAfter: dropDb > 0, dropDb, techniques: tech, score: rise * (1 + dropDb / 10) });
+    found.push({ startBar: s, endBar: e, start: +bars[s].start.toFixed(3), end: +bars[e].start.toFixed(3), bars: len, rise: +rise.toFixed(2), dropAfter: dropDb > 0, dropDb, techniques: tech, score: rise * (1 + dropDb / 10) });
   }
   found.sort((a, b) => b.score - a.score);
   const res = []; for (const f of found) if (!res.some(r => f.startBar < r.endBar && r.startBar < f.endBar)) res.push(f);
@@ -794,26 +852,22 @@ function nameSections(sections, buildups) {
 function detectHooks({ chromaB, mfccB, melPcB, bars, barF, nb, melodyNotes, chordSegs, sections }) {
   const nBars = bars.length; if (nBars < 4) return { hooks: [], repetition: 0 };
   const melOn = new Uint8Array(nb); for (let i = 0; i < nb; i++) { let s = 0; for (let p = 0; p < 12; p++) s += melPcB[i * 12 + p]; melOn[i] = s > 0 ? 1 : 0; }
-  const bs = (i, j) => { const c = dot(chromaB, i, j, 12), m = dot(mfccB, i, j, 12);
-    return melOn[i] && melOn[j] ? 0.35 * c + 0.25 * m + 0.4 * dot(melPcB, i, j, 12) : 0.55 * c + 0.45 * m; };
+  const bs = (i, j) => { const c = dot(chromaB, i, j, 12), m = dot(mfccB, i, j, 12); return melOn[i] && melOn[j] ? 0.35 * c + 0.25 * m + 0.4 * dot(melPcB, i, j, 12) : 0.55 * c + 0.45 * m; };
   const cands = [], repeated = new Uint8Array(nBars);
   for (const w of [1, 2, 4]) {
     const nW = nBars - w + 1; if (nW < 2 + w) continue;
     const sim = new Float32Array(nW * nW), all = [];
-    for (let i = 0; i < nW; i++) for (let j = i + w; j < nW; j++) {
-      let s = 0, c = 0; for (let d = 0; d < 4 * w; d++) { const a = bars[i].beat + d, b = bars[j].beat + d; if (a >= nb || b >= nb) break; s += bs(a, b); c++; }
-      const v = c ? s / c : 0; sim[i * nW + j] = sim[j * nW + i] = v; all.push(v);
-    }
+    for (let i = 0; i < nW; i++) for (let j = i + w; j < nW; j++) { let s = 0, c = 0;
+      for (let d = 0; d < 4 * w; d++) { const a = bars[i].beat + d, b = bars[j].beat + d; if (a >= nb || b >= nb) break; s += bs(a, b); c++; }
+      const v = c ? s / c : 0; sim[i * nW + j] = sim[j * nW + i] = v; all.push(v); }
     const thr = Math.max(0.72, percentile(all, 0.9));
-    for (let i = 0; i < nW; i++) {
-      const occ = [i]; let ss = 0;
+    for (let i = 0; i < nW; i++) { const occ = [i]; let ss = 0;
       for (let j = 0; j < nW; j++) { if (Math.abs(j - i) < w || sim[i * nW + j] < thr || occ.some(o => Math.abs(o - j) < w)) continue; occ.push(j); ss += sim[i * nW + j]; }
       if (occ.length < 2) continue;
       if (w === 1) occ.forEach(o => (repeated[o] = 1));
       const e = mean(barF.mix, i, i + w), ma = mean(barF.melAct, i, i + w), ms = ss / (occ.length - 1);
       cands.push({ w, i, occ: occ.sort((a, b) => a - b), sim: ms, energy: e, melAct: ma, vocals: mean(barF.vocals, i, i + w),
-        score: Math.log2(1 + occ.length) * (0.3 + e) * (0.3 + ma) * ms * (w === 2 ? 1.15 : w === 4 ? 1.05 : 0.9) });
-    }
+        score: Math.log2(1 + occ.length) * (0.3 + e) * (0.3 + ma) * ms * (w === 2 ? 1.15 : w === 4 ? 1.05 : 0.9) }); }
   }
   cands.sort((a, b) => b.score - a.score);
   const used = new Uint8Array(nBars), hooks = [];
@@ -821,43 +875,43 @@ function detectHooks({ chromaB, mfccB, melPcB, bars, barF, nb, melodyNotes, chor
     if (hooks.length >= 5) break;
     let clash = false; for (let b = c.i; b < c.i + c.w; b++) if (used[b]) clash = true; if (clash) continue;
     c.occ.forEach(o => { for (let b = o; b < o + c.w && b < nBars; b++) used[b] = 1; });
-    const f = c.occ[0], start = bars[f].start, end = bars[Math.min(nBars - 1, f + c.w - 1)].end;
-    const sec = sections.find(s => start >= s.start - 0.05 && start < s.end);
-    hooks.push({ bars: c.w, start: +start.toFixed(3), end: +end.toFixed(3), duration: +(end - start).toFixed(3),
-      occurrences: c.occ.map(o => +bars[o].start.toFixed(3)), count: c.occ.length, similarity: +c.sim.toFixed(2), score: +c.score.toFixed(3),
-      kind: c.melAct > 0.4 ? (c.vocals > 0.5 ? 'vocal / lead hook' : 'instrumental riff') : 'groove / loop',
-      section: sec ? sec.name : null,
+    const f = c.occ[0], start = bars[f].start, end = bars[Math.min(nBars - 1, f + c.w - 1)].end, sec = sections.find(s => start >= s.start - 0.05 && start < s.end);
+    hooks.push({ bars: c.w, start: +start.toFixed(3), end: +end.toFixed(3), duration: +(end - start).toFixed(3), occurrences: c.occ.map(o => +bars[o].start.toFixed(3)),
+      count: c.occ.length, similarity: +c.sim.toFixed(2), score: +c.score.toFixed(3), firstBar: f,
+      kind: c.melAct > 0.4 ? (c.vocals > 0.5 ? 'vocal / lead hook' : 'instrumental riff') : 'groove / loop', section: sec ? sec.name : null,
       melody: melodyNotes.filter(n => n.time >= start && n.time < end).map(n => n.name),
       chords: chordSegs.filter(s => s.end > start && s.start < end && s.chord !== 'N').map(s => s.chord) });
   }
   return { hooks, repetition: +mean(repeated).toFixed(2) };
 }
 
-/* ======================= CARDS ======================= */
-function buildCards(r) {
-  const g = r.global, d = r.drums, cards = [];
-  cards.push({ type: 'groove', id: 'groove-main', title: `${Math.round(g.bpm)} BPM · ${d.tags.join(', ') || 'groove'}`,
-    bpm: +g.bpm.toFixed(1), swing: { eighth: d.swing8, sixteenth: d.swing16 }, syncopation: d.syncopation, density: d.density,
-    steps: 16, patterns: { kick: d.consensus.kick, snare: d.consensus.snare, hat: d.consensus.hat, bass: r.bass.pattern },
-    probabilities: d.grid, tags: d.tags });
-  const seen = new Set();
-  r.sections.forEach(s => { if (seen.has(s.label) || !s.drumPattern) return; seen.add(s.label);
-    cards.push({ type: 'section-groove', id: 'groove-' + s.label, title: `${s.name} groove`, energy: s.energy, patterns: s.drumPattern, chords: s.chords }); });
-  r.chords.loops.slice(0, 3).forEach((l, i) => cards.push({ type: 'progression', id: 'prog-' + i, title: l.chords.join(' – '),
-    roman: l.roman.join(' – '), key: g.key, camelot: g.camelot, bars: l.bars, occurrences: l.count }));
-  r.hooks.forEach((h, i) => cards.push({ type: 'hook', id: 'hook-' + i, title: `Hook ${i + 1}: ${h.kind}`, bars: h.bars, start: h.start, end: h.end,
-    repeats: h.count, section: h.section, melody: h.melody, chords: [...new Set(h.chords)], strength: h.score }));
-  r.buildups.forEach((b, i) => cards.push({ type: 'buildup', id: 'build-' + i, title: `${b.bars}-bar build${b.dropAfter ? ' → drop' : ''}`,
-    start: b.start, end: b.end, bars: b.bars, techniques: b.techniques, intensityRise: b.rise, dropImpactDb: b.dropDb }));
-  cards.push({ type: 'arrangement', id: 'arrangement', title: 'Arrangement',
-    sequence: r.sections.map(s => `${s.name} (${s.bars} bars)`).join(' → '), energyArc: r.sections.map(s => s.energy) });
-  if (r.melody.stats) cards.push({ type: 'melody', id: 'melody', title: `Melody ${r.melody.stats.range.low}–${r.melody.stats.range.high}`, ...r.melody.stats,
-    topMotif: r.melody.motifs[0] || null });
-  if (r.bass.notes.length) cards.push({ type: 'bassline', id: 'bass', title: 'Bassline', pattern: r.bass.pattern, degrees: r.bass.degrees, range: r.bass.range });
-  return { schema: 'disco-dasco/cards@1', source: r.fileName, generatedAt: new Date().toISOString(), cards };
+/* ======================= EXPORTS ======================= */
+function buildDasco(r) {
+  const P = r.patterns.inst, hk = r.hooks.find(h => h.kind !== 'groove / loop') || r.hooks[0]; let hook = null;
+  if (hk && hk.firstBar !== undefined) { hook = []; for (let j = 0; j < hk.bars; j++) (P.lead.notes[hk.firstBar + j] || []).forEach(([st, midi, len]) => hook.push({ step: j * 16 + st, midi, note: midiName(midi), len })); }
+  const feel = {}; for (const k in r.feel.parts) { const v = r.feel.parts[k]; if (v) feel[k] = { offsetMs: v.offsetMs, swing16: v.swing16, swing8: v.swing8 }; }
+  return { schema: 'disco-dasco/import@2', source: r.fileName, bpm: Math.round(r.global.bpm), key: NOTE_NAMES[r.key.tonic], scale: r.key.scale, camelot: r.key.camelot,
+    format: 'One char per 16th, 2 bars. Drums: digits = velocity 1-9, "." rest. Bass: 0 root, o octave, 3 third, 5 fifth, b seventh, L leading note, - hold, "." rest (2/4/6/* = other tones).',
+    layers: { drums: { kick: P.kick.main2, snare: P.snare.main2, chat: P.chat.main2, ohat: P.ohat.main2, perc: P.perc.main2 }, bass: P.bass.main2, chank: P.chank.main2,
+      chords: r.chords.loops[0] ? r.chords.loops[0].chords : r.chords.barChords.filter(c => c !== 'N').slice(0, 4), hook },
+    feel, song: r.arrangement.blocks,
+    sound: { pumpDb: r.sound.pumpDb, kickDecayMs: r.sound.kickDecayMs, chatDecayMs: r.sound.chatDecayMs, ohatDecayMs: r.sound.ohatDecayMs, tonalDb: r.sound.tonal.mixDb, stemBalance: r.global.stemBalance } };
+}
+function summarize(r) {
+  const P = r.patterns.inst, lanes = [...DRUM_LANES, 'bass', 'lead'], steps = {}, main2 = {}, variety = {}, vel = {}, feel = {};
+  for (const k of lanes) { steps[k] = stepProb(P[k].bars); main2[k] = P[k].main2 || null; variety[k] = P[k].list.length; }
+  for (const k of DRUM_LANES) { const f = r.feel.parts[k]; vel[k] = f ? f.velByStep : null; feel[k] = f ? { offsetMs: f.offsetMs, swing16: f.swing16, swing8: f.swing8 } : null; }
+  const g = r.global, s = r.sound, secs = r.sections.filter(x => x.bars > 0);
+  return { v: 2, duration: r.duration, bpm: g.bpm, key: r.key.name, tonic: NOTE_NAMES[r.key.tonic], scale: r.key.scale, camelot: r.key.camelot,
+    danceability: g.danceability, loudnessDb: g.loudnessDb, dynamicRangeDb: g.dynamicRangeDb, swing16: g.swing16, swing8: g.swing8, syncopation: g.syncopation, repetition: g.repetition,
+    tags: r.drums.tags, steps, vel, feel, main2, variety, pumpDb: s.pumpDb, kickDecayMs: s.kickDecayMs, chatDecayMs: s.chatDecayMs, ohatDecayMs: s.ohatDecayMs,
+    stemBalance: g.stemBalance, tonalDb: s.tonal.mixDb, width: s.tonal.width, chordTypes: r.chords.types, bassLetters: r.bass.letters,
+    loops: r.chords.loops.slice(0, 2).map(l => l.roman.join(' ')), sections: r.sections.map(x => ({ name: x.name.replace(/ \d+$/, ''), bars: x.bars })),
+    phrase8: secs.length ? +(secs.filter(x => x.bars % 8 === 0).length / secs.length).toFixed(2) : null,
+    entry: r.arrangement.entry.map(e => e.k), buildBars: r.buildups.map(b => b.bars), drops: r.drops.length, hooks: r.hooks.length };
 }
 
-/* ======================= WORKER MAIN ======================= */
+/* ======================= MAIN ======================= */
 const progress = (value, label) => self.postMessage({ type: 'progress', value, label });
 self.onmessage = e => {
   try { const { result, transfer } = analyze(e.data); self.postMessage({ type: 'result', result }, transfer); }
@@ -866,123 +920,169 @@ self.onmessage = e => {
 function analyze({ left, right, sr, fileName, options = {} }) {
   const NFFT = 2048, HOP = 512, fps = sr / HOP, n = left.length, duration = n / sr;
   if (duration < 8) throw new Error('Track too short – need at least 8 seconds.');
-  const frameTime = f => (f * HOP + NFFT / 2) / sr;
+  const frameTime = f => (f * HOP + NFFT / 2) / sr, r3 = v => +v.toFixed(3);
   const mono = new Float32Array(n); for (let i = 0; i < n; i++) mono[i] = 0.5 * (left[i] + right[i]);
 
   progress(0.02, 'Spectrogram (STFT)…');
-  const { mag, nFrames, nBins } = stftMag(mono, NFFT, HOP, p => progress(0.02 + 0.12 * p, 'Spectrogram (STFT)…'));
-  const timeToFrame = t => clamp(Math.round((t * sr - NFFT / 2) / HOP), 0, nFrames - 1);
-  const binHz = sr / NFFT;
+  const { mag, nFrames, nBins } = stftMag(mono, NFFT, HOP, p => progress(0.02 + 0.1 * p, 'Spectrogram (STFT)…'));
+  const timeToFrame = t => clamp(Math.round((t * sr - NFFT / 2) / HOP), 0, nFrames - 1), binHz = sr / NFFT;
 
-  progress(0.15, 'Spectral features (mel, chroma, MFCC)…');
+  progress(0.13, 'Spectral features (mel, chroma, MFCC)…');
   const NMEL = 64;
   const melDb = powerToDb(applyFilterbank(mag, nFrames, nBins, melFilterbank(NMEL, NFFT, sr, 30, sr / 2)), 80);
   const chroma = chromagram(mag, nFrames, nBins, chromaMap(nBins, sr, NFFT));
-  const mfcc = mfccFromMelDb(melDb, nFrames, NMEL, 13);
-  const rms = frameRms(mono, NFFT, HOP, nFrames);
-  const centroid = spectralCentroid(mag, nFrames, nBins, binHz);
-  const onset = onsetEnvelope(melDb, nFrames, NMEL);
-  const onsetPeaks = peakPick(onset, { pre: 3, post: 3, avg: 10, delta: 0.8, wait: Math.round(fps * 0.05) });
+  const mfcc = mfccFromMelDb(melDb, nFrames, NMEL, 13), rms = frameRms(mono, NFFT, HOP, nFrames), centroid = spectralCentroid(mag, nFrames, nBins, binHz);
+  const onset = onsetEnvelope(melDb, nFrames, NMEL), onsetPeaks = peakPick(onset, { pre: 3, post: 3, avg: 10, delta: 0.8, wait: Math.round(fps * 0.05) });
 
-  progress(0.2, 'Tempo & beat tracking…');
+  progress(0.18, 'Tempo & beat tracking…');
   const tempo = estimateTempo(onset, fps);
   let beatFrames = trackBeats(onset, fps, tempo.bpm);
   if (beatFrames.length < 16) { beatFrames = []; const p = 60 * fps / tempo.bpm; for (let f = 0; f < nFrames; f += p) beatFrames.push(Math.round(f)); }
-  const nb = beatFrames.length, beatTimes = beatFrames.map(frameTime);
-  const ibi = []; for (let i = 1; i < nb; i++) ibi.push(beatTimes[i] - beatTimes[i - 1]);
-  const bpm = 60 / median(ibi), beatStability = +clamp(1 - 4 * std(ibi) / (mean(ibi) || 1), 0, 1).toFixed(2);
+  const nb = beatFrames.length;
 
-  progress(0.25, 'Separating stems…');
+  progress(0.22, 'Separating stems…');
   const st = separateStems(left, right, mag, nFrames, nBins, { sr, nfft: NFFT, hop: HOP, render: !!options.renderStems,
-    onProgress: p => progress(0.25 + 0.5 * p, 'Separating stems (HPSS + stereo masks)…') });
+    onProgress: p => progress(0.22 + 0.48 * p, 'Separating stems (HPSS + stereo masks)…') });
   const levels = {}; for (const k of STEM_NAMES) levels[k] = toLevel(st.energy[k]);
   const mixLevel = toLevel(Float32Array.from(rms, v => v * v));
 
-  progress(0.76, 'Drums & groove…');
-  const on = { kick: bandOnsets(st.kick, fps), snare: bandOnsets(st.snare, fps), hat: bandOnsets(st.hat, fps) };
+  progress(0.71, 'Drum hits, velocity & micro-timing…');
+  const on = {}; for (const d of PERC_DEF) on[d.k] = bandOnsets(st[d.k], fps);
+  const DEC_E = 32, rateE = sr / DEC_E, envs = {}, raw = {}, shifts = [];
+  for (const d of PERC_DEF) {
+    envs[d.k] = bandEnvelope(mono, sr, d.lo, d.hi, DEC_E);
+    raw[d.k] = on[d.k].frames.map(f => { const tc = frameTime(f), t = refineOnset(envs[d.k], tc, rateE); shifts.push(t - tc); return { tc, t }; });
+  }
+  const shift = clamp(shifts.length ? median(shifts) : 0, -0.03, 0.08);
+  const beatTimes = smoothBeats(beatFrames.map(frameTime)).map(t => t + shift);
+  const ibi = []; for (let i = 1; i < nb; i++) ibi.push(beatTimes[i] - beatTimes[i - 1]);
+  const bpm = 60 / median(ibi), beatStability = +clamp(1 - 4 * std(ibi) / (mean(ibi) || 1), 0, 1).toFixed(2);
   const chromaB = l2rows(beatSync(chroma, nFrames, 12, beatFrames), nb, 12);
   const { phase } = findDownbeatPhase(beatFrames, on.kick.env, chromaB);
-  const bars = makeBars(beatTimes, phase, duration);
-  const drums = analyzeDrums(on, frameTime, beatTimes, phase, bars.length);
+  const bars = makeBars(beatTimes, phase, duration), nBars = bars.length, loc = makeLocator(beatTimes, phase), stepDur = 60 / bpm / 4;
+  const { hits, decays } = buildDrumHits(raw, envs, rateE, loc, nBars);
+  const feel = computeFeel(hits, bpm);
+  const PI = {};
+  for (const k of DRUM_LANES) { const bs = barVelStrings(hits[k], nBars), c = clusterBars(bs, 'vel'); PI[k] = { kind: 'drum', bars: bs, ids: c.ids, list: c.list, main2: mainTwoBar(c.ids, c.list) }; }
 
-  progress(0.8, 'Key, chords, melody & bass…');
+  progress(0.79, 'Key, chords, bass & melody…');
   const key = detectKey(chroma, nFrames);
   const chords = detectChords(chromaB, beatTimes, key, bars, duration);
   const melGate = new Uint8Array(nFrames), bassGate = new Uint8Array(nFrames);
   for (let t = 0; t < nFrames; t++) { melGate[t] = Math.max(levels.vocals[t], 0.8 * levels.other[t]) > 0.35 ? 1 : 0; bassGate[t] = levels.bass[t] > 0.35 ? 1 : 0; }
-  const melTrack = pitchTrack(st.melF0, st.melSal, melGate, 0.3);
-  const bassTrack = pitchTrack(st.bassF0, st.bassSal, bassGate, 0.25);
-  const melody = analyzeMelody(melTrack, fps, frameTime);
-  const bass = analyzeBass(bassTrack, fps, frameTime, beatTimes, phase, bars.length, key);
+  const melTrack = pitchTrack(st.melF0, st.melSal, melGate, 0.3), bassTrack = pitchTrack(st.bassF0, st.bassSal, bassGate, 0.25);
+  const melody = analyzeMelody(melTrack, fps, frameTime), bassNotes = f0ToNotes(bassTrack, fps, frameTime, 0.07);
+  const chordAt = i => chords.beats[i] || 'N';
+  const bb = bassBars(bassNotes, loc, nBars, chordAt, key, stepDur), bcl = clusterBars(bb.strs, 'sym');
+  PI.bass = { kind: 'bass', bars: bb.strs, ids: bcl.ids, list: bcl.list, main2: mainTwoBar(bcl.ids, bcl.list), notes: bb.notes };
+  const lb = leadBars(melody.notes, loc, nBars, key, stepDur), lcl = clusterBars(lb.strs, 'sym');
+  PI.lead = { kind: 'lead', bars: lb.strs, ids: lcl.ids, list: lcl.list, main2: mainTwoBar(lcl.ids, lcl.list), notes: lb.notes };
+  const deg = new Float32Array(12); bassNotes.forEach(nt => (deg[((nt.midi - key.tonic) % 12 + 12) % 12] += nt.dur));
+  const DEG = ['1', 'b2', '2', 'b3', '3', '4', '#4', '5', 'b6', '6', 'b7', '7'], bmids = bassNotes.map(x => x.midi);
+  const bassGrid = stepProb(bb.strs);
+  const bass = { notes: bassNotes, grid: bassGrid, pattern: bassGrid.map(p => (p >= 0.5 ? 'x' : p >= 0.25 ? 'o' : '.')).join(''), letters: bb.letters,
+    degrees: [...deg].map((v, i) => ({ d: DEG[i], v })).filter(x => x.v > 0).sort((a, b) => b.v - a.v).slice(0, 4).map(x => x.d),
+    range: bmids.length ? { low: midiName(Math.min(...bmids)), high: midiName(Math.max(...bmids)) } : null };
   const melPcB = beatPitchClass(melTrack, st.melSal, beatFrames, nFrames);
 
   progress(0.86, 'Structure, build-ups, drops & hooks…');
   const mfccB = l2rows(zscoreCols(beatSync(mfcc, nFrames, 12, beatFrames), nb, 12), nb, 12);
   const beatLevel = beatSync(mixLevel, nFrames, 1, beatFrames);
   const structure = analyzeStructure({ chromaB, mfccB, beatLevel, beatTimes, phase, duration });
-
   const lowDb = new Float32Array(nFrames), hiDb = new Float32Array(nFrames), melAct = new Float32Array(nFrames);
-  for (let t = 0; t < nFrames; t++) { lowDb[t] = 10 * Math.log10(st.energy.bass[t] + st.kick[t] + 1e-12);
-    hiDb[t] = 10 * Math.log10(st.hat[t] + 0.3 * st.energy.other[t] + 1e-12); melAct[t] = isNaN(melTrack[t]) ? 0 : 1; }
-  const barF = barFeatures(bars, timeToFrame, { mix: mixLevel, low: lowDb, hi: hiDb, centroid, vocals: levels.vocals,
-    drums: levels.drums, bass: levels.bass, other: levels.other, melAct }, onsetPeaks);
-
-  const sections = structure.sections, r3 = v => +v.toFixed(3);
+  for (let t = 0; t < nFrames; t++) { lowDb[t] = 10 * Math.log10(st.energy.bass[t] + st.kick[t] + 1e-12); hiDb[t] = 10 * Math.log10(st.hat[t] + 0.3 * st.energy.other[t] + 1e-12); melAct[t] = isNaN(melTrack[t]) ? 0 : 1; }
+  const barF = barFeatures(bars, timeToFrame, { mix: mixLevel, low: lowDb, hi: hiDb, centroid, vocals: levels.vocals, drums: levels.drums, bass: levels.bass, other: levels.other, melAct }, onsetPeaks);
+  const sections = structure.sections;
   for (const s of sections) {
     const f0 = timeToFrame(s.start), f1 = Math.max(f0 + 1, timeToFrame(s.end));
     s.energy = r3(mean(mixLevel, f0, f1)); for (const k of STEM_NAMES) s[k] = r3(mean(levels[k], f0, f1));
     s.brightness = Math.round(mean(centroid, f0, f1));
-    let b0 = bars.findIndex(b => b.start >= s.start - 0.05); if (b0 < 0) b0 = bars.length;
-    let b1 = b0; while (b1 < bars.length && bars[b1].start < s.end - 0.05) b1++;
-    s.barRange = [b0, b1]; s.bars = b1 - b0;
-    s.energySlope = b1 - b0 > 1 ? +slope(barF.mix.slice(b0, b1)).toFixed(4) : 0;
+    let b0 = bars.findIndex(b => b.start >= s.start - 0.05); if (b0 < 0) b0 = nBars;
+    let b1 = b0; while (b1 < nBars && bars[b1].start < s.end - 0.05) b1++;
+    s.barRange = [b0, b1]; s.bars = b1 - b0; s.energySlope = b1 - b0 > 1 ? +slope(barF.mix.slice(b0, b1)).toFixed(4) : 0;
   }
-  const drops = detectDrops(barF, bars);
-  const buildups = detectBuildups(barF, bars, sections, drops);
+  const drops = detectDrops(barF, bars), buildups = detectBuildups(barF, bars, sections, drops);
   nameSections(sections, buildups);
   for (const s of sections) {
-    s.drumPattern = s.bars > 0 ? drumGridForBars(drums.hits, s.barRange[0], s.barRange[1]).consensus : null;
-    s.chords = chords.barChords.slice(s.barRange[0], s.barRange[1]).filter((c, i, a) => c !== 'N' && c !== a[i - 1]);
+    const [b0, b1] = s.barRange;
+    s.drumPattern = s.bars > 0 ? Object.fromEntries(DRUM_LANES.map(k => [k, stepProb(PI[k].bars.slice(b0, b1)).map(p => (p >= 0.5 ? 'x' : p >= 0.25 ? 'o' : '.')).join('')])) : null;
+    s.chords = chords.barChords.slice(b0, b1).filter((c, i, a) => c !== 'N' && c !== a[i - 1]);
     s.start = r3(s.start); s.end = r3(s.end); delete s.b0; delete s.b1;
   }
   const { hooks, repetition } = detectHooks({ chromaB, mfccB, melPcB, bars, barF, nb, melodyNotes: melody.notes, chordSegs: chords.segments, sections });
 
-  progress(0.96, 'Packaging…');
+  progress(0.94, 'Patterns, arrangement & sound…');
+  PI.chords = { kind: 'chord', ids: chords.barChords.map(c => (c === 'N' ? '' : c)) };
+  PI.vocals = { kind: 'vox', ids: Array.from(barF.vocals, v => (v > 0.45 ? 'V' : '')) };
+  const patterns = { lanes: [...DRUM_LANES, 'bass', 'lead', 'chords', 'vocals'], inst: PI };
+  const NL = [...DRUM_LANES, 'bass', 'lead'], cn = norm01(barF.centroid);
+  const entry = NL.map(k => ({ k, bar: PI[k].ids.findIndex(x => x) })).filter(e => e.bar >= 0).sort((a, b) => a.bar - b.bar).map(e => ({ k: e.k, bar: e.bar, time: r3(bars[e.bar].start) }));
+  const activity = Object.fromEntries(NL.map(k => [k, +(PI[k].ids.filter(x => x).length / Math.max(1, nBars)).toFixed(2)]));
+  const blocks = sections.map(s => { const [b0, b1] = s.barRange, len = b1 - b0;
+    const parts = NL.filter(k => { let c = 0; for (let b = b0; b < b1; b++) if (PI[k].ids[b]) c++; return len > 0 && c >= 0.5 * len; });
+    if (len > 0 && mean(barF.vocals, b0, b1) > 0.45) parts.push('vocals');
+    const ev = [];
+    buildups.forEach(u => { if (u.startBar >= b0 && u.startBar < b1) ev.push(`build-up from bar ${u.startBar - b0 + 1} (${u.bars} bars)`); });
+    drops.forEach(d => { if (d.bar >= b0 && d.bar < b1) ev.push(d.bar === b0 ? 'drop at start' : `drop at bar ${d.bar - b0 + 1}`); });
+    return { name: s.name, start: s.start, end: s.end, bars: len, blocks: Math.max(1, Math.round(len / 8)), parts, sweep: len ? [+cn[b0].toFixed(2), +cn[b1 - 1].toFixed(2)] : [0, 0], events: ev }; });
+  const arrangement = { entry, activity, blocks };
+
+  const oDb = Float32Array.from(st.energy.other, v => 10 * Math.log10(v + 1e-12)), pc = new Float64Array(16), pn = new Float64Array(16);
+  for (let i = 0; i + 1 < beatTimes.length; i++) {
+    const f0 = timeToFrame(beatTimes[i]), f1 = timeToFrame(beatTimes[i + 1]); if (f1 - f0 < 6) continue;
+    if (mean(levels.drums, f0, f1) < 0.4 || mean(levels.other, f0, f1) < 0.3) continue;
+    const m = mean(oDb, f0, f1);
+    for (let f = f0; f < f1; f++) { const b = Math.min(15, Math.floor((f - f0) / (f1 - f0) * 16)); pc[b] += oDb[f] - m; pn[b]++; }
+  }
+  const pumpCurve = pn[0] > 20 ? Array.from(pc, (v, i) => +(pn[i] ? v / pn[i] : 0).toFixed(2)) : null;
+  const pumpDb = pumpCurve ? +(mean(pumpCurve, 8, 16) - Math.min(...pumpCurve.slice(0, 6))).toFixed(1) : null;
+  const tot9 = new Array(9).fill(0); for (const k of STEM_NAMES) for (let b = 0; b < 9; b++) tot9[b] += st.tonal[k][b];
+  const mx9 = Math.max(...tot9) || 1; let sMid = 0, sSide = 0; for (let b = 0; b < 9; b++) { sMid += st.midB[b]; sSide += st.sideB[b]; }
+  const msMed = a => (a.length ? Math.round(median(a) * 1000) : null);
+  const sound = { pumpDb, pumpCurve, kickDecayMs: msMed(decays.kick), chatDecayMs: msMed(decays.chat), ohatDecayMs: msMed(decays.ohat), widthAll: +(sSide / (sMid + sSide + 1e-12)).toFixed(3),
+    tonal: { bands: ['20', '60', '120', '250', '500', '1k', '2k', '4k', '8k+'], mixDb: tot9.map(v => +Math.max(-60, 10 * Math.log10(v / mx9 + 1e-12)).toFixed(1)),
+      share: Object.fromEntries(STEM_NAMES.map(k => [k, tot9.map((v, b) => +(v ? st.tonal[k][b] / v : 0).toFixed(3))])),
+      width: Array.from(st.midB, (v, b) => +(st.sideB[b] / (v + st.sideB[b] + 1e-12)).toFixed(3)) } };
+
   let peak = 0, sq = 0; for (let i = 0; i < n; i++) { const a = Math.abs(mono[i]); if (a > peak) peak = a; sq += mono[i] * mono[i]; }
   const rmsDb = Float32Array.from(rms, v => 20 * Math.log10(v + 1e-9)).filter(v => v > -70);
   const stemTot = {}; let tot = 0; for (const k of STEM_NAMES) { stemTot[k] = st.energy[k].reduce((a, b) => a + b, 0); tot += stemTot[k]; }
+  const grid = {}; for (const k of DRUM_LANES) grid[k] = stepProb(PI[k].bars); grid.hat = grid.chat.map((v, i) => Math.max(v, grid.ohat[i]));
+  const gs = grooveStats(grid);
+  let totalHits = 0; for (const k in hits) totalHits += hits[k].length;
+  const pick = key2 => { for (const k of ['chat', 'ohat', 'perc', 'chank', 'snare', 'kick']) { const f = feel.parts[k]; if (f && f[key2] !== null) return f[key2]; } return 50; };
+  const drums = { grid, consensus: Object.fromEntries(Object.entries(grid).map(([k, g]) => [k, g.map(p => (p >= 0.5 ? 'x' : p >= 0.25 ? 'o' : '.')).join('')])),
+    tags: gs.tags, syncopation: gs.syncopation, density: +(totalHits / Math.max(1, nBars * 4)).toFixed(2), swing16: pick('swing16'), swing8: pick('swing8') };
   const tempoFit = Math.exp(-0.5 * Math.pow(Math.log2(bpm / 122) / 0.35, 2));
-  const kickReg = [0, 4, 8, 12].filter(i => drums.grid.kick[i] >= 0.5).length / 4;
-  const danceability = clamp(0.35 * clamp((tempo.confidence - 1) / 2, 0, 1) + 0.25 * beatStability + 0.2 * tempoFit + 0.2 * Math.max(kickReg, drums.grid.snare[4]), 0, 1);
+  const kickReg = [0, 4, 8, 12].filter(i => grid.kick[i] >= 0.5).length / 4;
+  const danceability = clamp(0.35 * clamp((tempo.confidence - 1) / 2, 0, 1) + 0.25 * beatStability + 0.2 * tempoFit + 0.2 * Math.max(kickReg, grid.snare[4]), 0, 1);
 
-  const { hits, ...drumsOut } = drums;
   const DEC = 4, dec = a => { const s = smooth(a, 9), m = Math.ceil(a.length / DEC), o = new Float32Array(m); for (let i = 0; i < m; i++) o[i] = s[i * DEC]; return o; };
   const mel8 = new Uint8Array(nFrames * NMEL); for (let i = 0; i < mel8.length; i++) mel8[i] = Math.round(255 * (melDb[i] - melDb.floor) / melDb.range);
   const chroma8 = new Uint8Array(nb * 12); for (let i = 0; i < chroma8.length; i++) chroma8[i] = Math.round(255 * chromaB[i]);
-  const curves = { fps: fps / DEC, mix: dec(mixLevel), drums: dec(levels.drums), bass: dec(levels.bass), vocals: dec(levels.vocals), other: dec(levels.other), brightness: dec(norm01(centroid)) };
+  const curves = { fps: fps / DEC, mix: dec(mixLevel), drums: dec(levels.drums), bass: dec(levels.bass), vocals: dec(levels.vocals), other: dec(levels.other) };
 
   const result = {
-    version: '1.0.0', fileName: fileName || 'track', duration: r3(duration), sampleRate: sr,
-    global: { bpm: +bpm.toFixed(2), tempoConfidence: +tempo.confidence.toFixed(2), beatStability, key: key.name, camelot: key.camelot,
-      keyConfidence: key.confidence, loudnessDb: +(10 * Math.log10(sq / n + 1e-12)).toFixed(1), peakDb: +(20 * Math.log10(peak + 1e-9)).toFixed(1),
+    version: '2.0.0', fileName: fileName || 'track', duration: r3(duration), sampleRate: sr,
+    global: { bpm: +bpm.toFixed(2), tempoConfidence: +tempo.confidence.toFixed(2), beatStability, key: key.name, scale: key.scale, camelot: key.camelot, keyConfidence: key.confidence,
+      loudnessDb: +(10 * Math.log10(sq / n + 1e-12)).toFixed(1), peakDb: +(20 * Math.log10(peak + 1e-9)).toFixed(1),
       dynamicRangeDb: +(percentile(rmsDb, 0.95) - percentile(rmsDb, 0.1)).toFixed(1), danceability: +danceability.toFixed(2),
       swing8: drums.swing8, swing16: drums.swing16, syncopation: drums.syncopation, repetition,
       stemBalance: Object.fromEntries(STEM_NAMES.map(k => [k, +(stemTot[k] / (tot || 1)).toFixed(3)])) },
-    key, beats: beatTimes.map(r3), downbeatPhase: phase, bars: bars.map(b => ({ start: r3(b.start), end: r3(b.end) })),
-    sections, buildups, drops, hooks, drums: drumsOut, bass, melody, chords,
+    key, beats: beatTimes.map(r3), downbeatPhase: phase, bars: bars.map(b => ({ start: r3(b.start), end: r3(b.end), beat: b.beat })),
+    sections, buildups, drops, hooks, drums, bass, melody, chords, feel, patterns, arrangement, sound,
     viz: { mel: { data: mel8, nFrames, nMel: NMEL }, chroma: { data: chroma8, n: nb }, ssm: structure.ssm, curves },
     stems: st.audio,
   };
-  result.cards = buildCards(result);
-
-  const transfer = [mel8.buffer, chroma8.buffer, structure.ssm.data.buffer, ...['mix', 'drums', 'bass', 'vocals', 'other', 'brightness'].map(k => curves[k].buffer)];
+  result.dasco = buildDasco(result);
+  result.summary = summarize(result);
+  const transfer = [mel8.buffer, chroma8.buffer, structure.ssm.data.buffer, ...['mix', 'drums', 'bass', 'vocals', 'other'].map(k => curves[k].buffer)];
   if (st.audio) for (const k of STEM_NAMES) transfer.push(st.audio[k].buffer);
   progress(1, 'Done');
   return { result, transfer };
 }
 </script>
-
-<!-- ================= RENDERING ================= -->
+<!-- ========================= RENDERING ========================= -->
 <script>
 'use strict';
 const Render = (() => {
@@ -990,18 +1090,19 @@ const Render = (() => {
   const LUT = new Uint8ClampedArray(256 * 3);
   for (let i = 0; i < 256; i++) { const x = i / 255 * (STOPS.length - 1), k = Math.min(STOPS.length - 2, Math.floor(x)), f = x - k;
     for (let c = 0; c < 3; c++) LUT[i * 3 + c] = STOPS[k][c] + (STOPS[k + 1][c] - STOPS[k][c]) * f; }
-  const PALETTE = ['#ff4fa3','#4fd1ff','#ffd166','#8aff80','#b18cff','#ff8c42','#42ffd2','#ff5e5e'];
+  const PALETTE = ['#ff4fa3','#4fd1ff','#ffd166','#8aff80','#b18cff','#ff8c42','#42ffd2','#ff5e5e','#e0e0e0','#c3ff4f'];
   const STEM_COLORS = { mix: '#ffffff', drums: '#ff4fa3', bass: '#4fd1ff', vocals: '#ffd166', other: '#8aff80' };
   const NOTE_LABELS = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+  const clampN = (x, a, b) => (x < a ? a : x > b ? b : x);
 
   function setup(cv, h) {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2), w = cv.clientWidth || cv.parentElement.clientWidth;
-    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); cv.style.height = h + 'px';
+    const dpr = Math.min(window.devicePixelRatio || 1, 2), w = cv.clientWidth || (cv.parentElement && cv.parentElement.clientWidth) || 0;
+    cv.width = Math.max(1, Math.round(w * dpr)); cv.height = Math.max(1, Math.round(h * dpr)); cv.style.height = h + 'px';
     const ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
     return { ctx, w, h };
   }
   function heatmap(cv, data, cols, rows, h, flip = true) {
-    const { ctx, w } = setup(cv, h), W = Math.min(cols, 4096), off = document.createElement('canvas');
+    const { ctx, w } = setup(cv, h), W = Math.max(1, Math.min(cols, 4096)), off = document.createElement('canvas');
     off.width = W; off.height = rows;
     const octx = off.getContext('2d'), img = octx.createImageData(W, rows);
     for (let x = 0; x < W; x++) { const c0 = Math.floor(x * cols / W), c1 = Math.max(c0 + 1, Math.floor((x + 1) * cols / W));
@@ -1011,14 +1112,19 @@ const Render = (() => {
     return { ctx, w, h };
   }
   const labelColor = (r, label) => PALETTE[[...new Set(r.sections.map(s => s.label))].indexOf(label) % PALETTE.length];
+  function laneColor(L, id) {
+    if (L.kind === 'chord') { const m = /^([A-G]#?)(.*)$/.exec(id) || ['', 'C', ''], root = NOTE_LABELS.indexOf(m[1]), minor = m[2] === 'm' || m[2] === 'm7';
+      return `hsl(${root * 30},${minor ? 50 : 75}%,${minor ? 48 : 62}%)`; }
+    if (L.kind === 'vox') return '#ffd166';
+    const i = L.list ? L.list.findIndex(x => x.id === id) : 0; return PALETTE[Math.max(0, i) % PALETTE.length];
+  }
 
   function structure(cv, r) {
     const { ctx, w } = setup(cv, 110), X = t => t / r.duration * w;
     ctx.fillStyle = '#ffffff22'; r.bars.forEach(b => ctx.fillRect(X(b.start), 18, 1, 6));
     r.sections.forEach(s => { const x0 = X(s.start), x1 = X(s.end);
       ctx.fillStyle = labelColor(r, s.label); ctx.globalAlpha = 0.35 + 0.65 * s.energy; ctx.fillRect(x0, 26, Math.max(1, x1 - x0 - 1), 50);
-      ctx.globalAlpha = 1; ctx.fillStyle = '#0c0716'; ctx.font = '600 11px system-ui';
-      if (x1 - x0 > 34) ctx.fillText(s.name, x0 + 4, 46); });
+      ctx.globalAlpha = 1; ctx.fillStyle = '#0c0716'; ctx.font = '600 11px system-ui'; if (x1 - x0 > 34) ctx.fillText(s.name, x0 + 4, 46); });
     ctx.fillStyle = '#ffd166'; r.hooks.forEach(hk => hk.occurrences.forEach(t => ctx.fillRect(X(t), 4, Math.max(2, X(t + hk.duration) - X(t)), 8)));
     r.buildups.forEach(b => { const g = ctx.createLinearGradient(X(b.start), 0, X(b.end), 0);
       g.addColorStop(0, '#ffffff00'); g.addColorStop(1, '#ffffffcc'); ctx.fillStyle = g; ctx.fillRect(X(b.start), 82, X(b.end) - X(b.start), 12); });
@@ -1047,39 +1153,84 @@ const Render = (() => {
   }
   function spectrogram(cv, r) { heatmap(cv, r.viz.mel.data, r.viz.mel.nFrames, r.viz.mel.nMel, 160); }
   function ssm(cv, r) { const n = r.viz.ssm.n, w = cv.clientWidth; heatmap(cv, r.viz.ssm.data, n, n, Math.min(w, 520), false); }
-  return { structure, energy, roll, chroma, spectrogram, ssm, labelColor, STEM_COLORS };
+
+  /* lanes × bars: every instrument's pattern IDs across the song */
+  function patternMap(cv, r, sel) {
+    const P = r.patterns, LH = 18, TOP = 16, h = TOP + P.lanes.length * LH;
+    const { ctx, w } = setup(cv, h), X = t => t / r.duration * w;
+    ctx.font = '600 10px system-ui';
+    r.sections.forEach(s => { const x0 = X(s.start), x1 = X(s.end);
+      ctx.fillStyle = labelColor(r, s.label); ctx.globalAlpha = 0.8; ctx.fillRect(x0, 0, Math.max(1, x1 - x0 - 1), 12); ctx.globalAlpha = 1;
+      if (x1 - x0 > 40) { ctx.fillStyle = '#0c0716'; ctx.fillText(s.name, x0 + 3, 10); } });
+    P.lanes.forEach((k, li) => { const L = P.inst[k], y = TOP + li * LH;
+      ctx.fillStyle = '#ffffff08'; ctx.fillRect(0, y, w, LH - 2);
+      r.bars.forEach((b, bi) => { const id = L.ids[bi]; if (!id) return;
+        const x0 = X(b.start), bw = Math.max(1, X(b.end) - x0 - 0.5);
+        ctx.fillStyle = laneColor(L, id); ctx.fillRect(x0, y, bw, LH - 2);
+        if (L.kind !== 'vox' && ctx.measureText(id).width + 3 < bw) { ctx.fillStyle = '#0c0716'; ctx.fillText(id, x0 + 2, y + 12); } });
+    });
+    if (sel != null && r.bars[sel]) { const b = r.bars[sel]; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+      ctx.strokeRect(X(b.start) + 1, TOP - 2, Math.max(3, X(b.end) - X(b.start) - 2), h - TOP + 1); }
+  }
+  /* stem share per band + mix level line + stereo width dots */
+  function tonal(cv, r) {
+    const { ctx, w, h } = setup(cv, 180), T = r.sound.tonal, nB = T.bands.length, gw = w / nB, top = 8, bot = 20, H = h - top - bot;
+    ctx.textAlign = 'center'; ctx.font = '10px system-ui';
+    T.bands.forEach((lab, i) => { let y = h - bot; const x = i * gw + gw * 0.2, bw = gw * 0.6;
+      for (const k of ['drums', 'bass', 'vocals', 'other']) { const bh = T.share[k][i] * H; ctx.fillStyle = STEM_COLORS[k]; ctx.globalAlpha = 0.7; ctx.fillRect(x, y - bh, bw, bh); y -= bh; }
+      ctx.globalAlpha = 1; ctx.fillStyle = '#a99bc2'; ctx.fillText(lab, i * gw + gw / 2, h - 5); });
+    ctx.textAlign = 'left';
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath();
+    T.mixDb.forEach((d, i) => { const x = i * gw + gw / 2, y = top + clampN(-d / 36, 0, 1) * H; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }); ctx.stroke();
+    ctx.fillStyle = '#ff5e5e'; T.width.forEach((v, i) => { ctx.beginPath(); ctx.arc(i * gw + gw / 2, top + (1 - Math.min(1, v * 2)) * H, 3.5, 0, 7); ctx.fill(); });
+  }
+  /* average level of the music (other stem) across one beat */
+  function pump(cv, r) {
+    const { ctx, w, h } = setup(cv, 140), c = r.sound.pumpCurve;
+    ctx.font = '10px system-ui';
+    if (!c) { ctx.fillStyle = '#a99bc2'; ctx.fillText('Not enough beats with drums + music to measure pumping.', 10, 20); return; }
+    const m = Math.max(3, ...c.map(Math.abs)), X = i => (i + 0.5) / c.length * w, Y = v => h / 2 - v / m * (h / 2 - 14);
+    ctx.fillStyle = '#ffffff22'; ctx.fillRect(0, h / 2, w, 1);
+    for (let q = 1; q < 4; q++) { ctx.fillStyle = '#ffffff14'; ctx.fillRect(q * w / 4, 0, 1, h); }
+    ctx.strokeStyle = '#4fd1ff'; ctx.lineWidth = 2.5; ctx.beginPath(); c.forEach((v, i) => (i ? ctx.lineTo(X(i), Y(v)) : ctx.moveTo(X(i), Y(v)))); ctx.stroke();
+    ctx.fillStyle = '#a99bc2'; ctx.fillText('kick ▸', 3, 12); ctx.fillText('+' + m.toFixed(1) + ' dB', w - 48, 12); ctx.fillText('−' + m.toFixed(1) + ' dB', w - 48, h - 4);
+    ctx.fillStyle = '#fff'; ctx.fillText(`pump depth ${r.sound.pumpDb} dB`, 3, h - 4);
+  }
+  return { structure, energy, roll, chroma, spectrogram, ssm, patternMap, tonal, pump, labelColor, laneColor, STEM_COLORS };
 })();
 </script>
-
-<!-- ================= APP / UI ================= -->
+<!-- ========================= APP / UI ========================= -->
 <script>
 'use strict';
 (() => {
-  const $ = s => document.querySelector(s);
-  const SR = 22050, STEMS = ['drums', 'bass', 'vocals', 'other'];
-  const S = { ctx: null, original: null, r: null, stemBuffers: null, fileName: '', worker: null };
-  const P = { playing: false, offset: 0, startAt: 0, nodes: [], mode: 'mix', mute: {}, endT: null };
+  const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
+  const SR = 22050, STEMS = ['drums', 'bass', 'vocals', 'other'], DRUMS = ['kick', 'snare', 'chat', 'ohat', 'perc', 'chank'];
+  const NOTE = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+  const STYLES = ['disco', 'space', 'french', 'discohouse', 'other'];
+  const STYLE_NAMES = { all: 'All styles', disco: 'Disco', space: 'Space disco', french: 'French house', discohouse: 'Disco house', other: 'Other' };
+  const LBL = { kick: 'Kick', snare: 'Snare / clap', chat: 'Closed hat', ohat: 'Open hat', perc: 'Percussion', chank: 'Stabs / chank', bass: 'Bass', lead: 'Lead / hook', chords: 'Chords', vocals: 'Vocals' };
+  const SHORT = { kick: 'kick', snare: 'snare', chat: 'c-hat', ohat: 'o-hat', perc: 'perc', chank: 'stabs', bass: 'bass', lead: 'lead', chords: 'chord', vocals: 'vox' };
+  const RGB = { kick: '255,79,163', snare: '255,140,66', chat: '138,255,128', ohat: '66,255,210', perc: '177,140,255', chank: '255,209,102', bass: '79,209,255', lead: '255,209,102' };
+  const S = { ctx: null, original: null, r: null, stemBuffers: null, worker: null, cancel: null, tab: 'song', selBar: 0, lastBar: -1, batch: 0, cf: 'all' };
+  const P = { playing: false, offset: 0, startAt: 0, nodes: [], mode: 'mix', mute: {}, endT: null, loop: null, tickId: 0 };
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const fmt = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+  const pct = v => (v == null ? '–' : Math.round(v * 100) + '%');
+  const sign = v => (v > 0 ? '+' : '') + v;
+  const na = (v, u = '') => (v == null ? '–' : v + u);
   const getCtx = () => S.ctx || (S.ctx = new (window.AudioContext || window.webkitAudioContext)());
-
-  /* inline worker via Blob URL */
   let workerURL = null;
-  function makeWorker() {
-    if (!workerURL) workerURL = URL.createObjectURL(new Blob([document.getElementById('worker-src').textContent], { type: 'text/javascript' }));
-    return new Worker(workerURL);
-  }
+  const makeWorker = () => { if (!workerURL) workerURL = URL.createObjectURL(new Blob([$('#worker-src').textContent], { type: 'text/javascript' })); return new Worker(workerURL); };
 
-  /* ---------- input ---------- */
+  /* ---------------- input & analysis ---------------- */
   const drop = $('#drop');
-  $('#file').addEventListener('change', e => { if (e.target.files[0]) handleFile(e.target.files[0]); e.target.value = ''; });
+  $('#file').addEventListener('change', e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) handleFiles(f); });
   ['dragover', 'dragenter'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
   ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
-  drop.addEventListener('drop', e => e.dataTransfer.files[0] && handleFile(e.dataTransfer.files[0]));
+  drop.addEventListener('drop', e => { const f = [...e.dataTransfer.files].filter(x => /audio|\.(mp3|wav|m4a|aac|flac|ogg)$/i.test(x.type + ' ' + x.name)); if (f.length) handleFiles(f); });
 
   function showProgress(v, label) { $('#progress').hidden = false; $('#progress-fill').style.width = (v * 100).toFixed(1) + '%'; $('#progress-text').textContent = label; }
-  function showError(msg) { $('#error').hidden = false; $('#error').textContent = msg; $('#progress').hidden = true; }
-
+  function showError(msg) { $('#error').hidden = false; $('#error').textContent = msg; }
   const decode = (ctx, buf) => new Promise((res, rej) => { const p = ctx.decodeAudioData(buf, res, rej); if (p && p.then) p.then(res, rej); });
   async function resample(buffer, maxSec) {
     const dur = Math.min(buffer.duration, maxSec), len = Math.ceil(dur * SR);
@@ -1088,138 +1239,392 @@ const Render = (() => {
     const out = await new Promise((res, rej) => { off.oncomplete = e => res(e.renderedBuffer); const p = off.startRendering(); if (p && p.then) p.then(res, rej); });
     return { left: out.getChannelData(0).slice(), right: out.getChannelData(1).slice() };
   }
-
-  async function handleFile(file) {
-    try {
-      stop(); if (S.worker) { S.worker.terminate(); S.worker = null; }
-      $('#error').hidden = true; $('#results').hidden = true; S.fileName = file.name;
-      showProgress(0, 'Decoding audio…');
-      const buffer = await decode(getCtx(), await file.arrayBuffer());
-      S.original = buffer;
-      showProgress(0.01, 'Resampling to 22.05 kHz…');
-      const { left, right } = await resample(buffer, +$('#opt-max').value);
-      const worker = S.worker = makeWorker();
-      worker.onmessage = e => { const m = e.data;
-        if (m.type === 'progress') showProgress(m.value, m.label);
-        else if (m.type === 'result') { worker.terminate(); S.worker = null; onResult(m.result); }
-        else if (m.type === 'error') { worker.terminate(); S.worker = null; showError('Analysis failed:\n' + m.message); } };
-      worker.onerror = e => showError('Worker error: ' + (e.message || 'out of memory? Try a shorter max length.'));
-      worker.postMessage({ left, right, sr: SR, fileName: file.name, options: { renderStems: $('#opt-stems').checked } }, [left.buffer, right.buffer]);
-    } catch (err) { showError('Could not read this file: ' + (err && err.message || err)); }
+  function runWorker(payload, transfer, pre) {
+    return new Promise((res, rej) => {
+      const w = S.worker = makeWorker(); S.cancel = rej;
+      w.onmessage = e => { const m = e.data;
+        if (m.type === 'progress') { showProgress(m.value, pre + m.label); return; }
+        w.terminate(); S.worker = null; S.cancel = null;
+        if (m.type === 'result') res(m.result); else rej(new Error('Analysis failed:\n' + m.message)); };
+      w.onerror = () => { w.terminate(); S.worker = null; S.cancel = null; rej(new Error('Worker crashed – probably out of memory. Try a shorter max length.')); };
+      w.postMessage(payload, transfer);
+    });
   }
-
-  function onResult(r) {
-    r.fileName = S.fileName; r.cards.source = S.fileName; S.r = r; S.stemBuffers = null;
+  async function analyzeFile(file, renderStems, pre, token) {
+    showProgress(0, pre + 'Decoding audio…');
+    const buffer = await decode(getCtx(), await file.arrayBuffer());
+    if (token !== S.batch) throw new Error('cancelled');
+    showProgress(0.01, pre + 'Resampling to 22.05 kHz…');
+    const { left, right } = await resample(buffer, +$('#opt-max').value);
+    if (token !== S.batch) throw new Error('cancelled');
+    const r = await runWorker({ left, right, sr: SR, fileName: file.name, options: { renderStems } }, [left.buffer, right.buffer], pre);
+    return { r, buffer };
+  }
+  async function handleFiles(files) {
+    const token = ++S.batch;
+    if (S.worker) { S.worker.terminate(); S.worker = null; }
+    if (S.cancel) { S.cancel(new Error('cancelled')); S.cancel = null; }
+    stop(); $('#error').hidden = true;
+    const batch = files.length > 1, errs = [];
+    for (let i = 0; i < files.length; i++) {
+      if (token !== S.batch) return;
+      const f = files[i], pre = batch ? `[${i + 1}/${files.length}] ${f.name} · ` : '';
+      try {
+        const { r, buffer } = await analyzeFile(f, !batch && $('#opt-stems').checked, pre, token);
+        if (token !== S.batch) return;
+        onResult(r, buffer);
+        if ($('#opt-auto').checked) addToCorpus(r);
+      } catch (err) { if (token !== S.batch) return; errs.push((batch ? f.name + ': ' : '') + ((err && err.message) || err)); }
+    }
+    if (batch) showProgress(1, `Done – ${files.length - errs.length} of ${files.length} tracks analysed${$('#opt-auto').checked ? ' and added to the corpus' : ''}.`);
+    else $('#progress').hidden = true;
+    if (errs.length) showError(errs.join('\n'));
+  }
+  function onResult(r, buffer) {
+    stop(); S.r = r; S.original = buffer; S.stemBuffers = null;
     if (r.stems) { const ctx = getCtx(); S.stemBuffers = {};
       for (const k of STEMS) { const b = ctx.createBuffer(1, r.stems[k].length, r.sampleRate); b.getChannelData(0).set(r.stems[k]); S.stemBuffers[k] = b; } }
-    if (!S.stemBuffers && P.mode === 'stems') { P.mode = 'mix'; document.querySelectorAll('#mode button').forEach(x => x.classList.toggle('on', x.dataset.mode === 'mix')); }
-    $('#progress').hidden = true; $('#results').hidden = false;
-    P.offset = 0; renderAll();
+    if (!S.stemBuffers && P.mode === 'stems') setMode('mix');
+    P.offset = 0; P.loop = null; S.lastBar = -1;
+    S.selBar = Math.max(0, r.patterns.inst.kick.ids.findIndex(x => x));
+    $$('.tab .empty').forEach(e => (e.hidden = true)); $$('.tab .res').forEach(e => (e.hidden = false)); $('#mini').hidden = false;
+    renderSong(); renderPatterns(); renderSound(); renderBarDetail(S.selBar); drawCanvases();
   }
 
-  /* ---------- rendering ---------- */
-  const pct = v => Math.round(v * 100) + '%';
-  const tile = (v, l) => `<div class="tile"><b>${v}</b><span>${l}</span></div>`;
-  const item = (color, html, start, end) => `<div class="item"><span class="sw" style="background:${color}"></span><div class="grow">${html}</div>${start !== undefined ? `<button data-play="${start}" data-end="${end}">▶︎</button>` : ''}</div>`;
-  const gridRow = (name, arr) => `<span class="lbl">${name}</span>` + arr.map((p, i) => `<span class="c ${i % 4 === 0 ? 'beat' : ''}" style="background:rgba(255,79,163,${0.08 + 0.92 * p})" title="${Math.round(p * 100)}%"></span>`).join('');
-
-  function renderAll() {
-    const r = S.r, g = r.global;
-    $('#summary').innerHTML = `<h2>${esc(r.fileName)}</h2><div class="tiles">
-      ${tile(g.bpm.toFixed(1), 'BPM')}${tile(esc(g.key), 'Key · ' + g.camelot)}${tile(fmt(r.duration), 'Duration')}
-      ${tile(Math.round(g.danceability * 100) + '%', 'Danceability*')}${tile(g.swing8 + '%', 'Swing (8th)')}
-      ${tile(g.syncopation, 'Syncopation')}${tile(Math.round(g.repetition * 100) + '%', 'Repetition')}
-      ${tile(g.loudnessDb + ' dB', 'Loudness (RMS)')}${tile(g.dynamicRangeDb + ' dB', 'Dynamic range')}
-      ${tile(r.sections.length, 'Sections')}${tile(r.hooks.length, 'Hooks')}${tile(r.buildups.length + ' / ' + r.drops.length, 'Builds / drops')}
-      </div><p style="color:var(--dim);font-size:12px">*heuristic · stem balance: ${STEMS.map(k => `${k} ${Math.round(g.stemBalance[k] * 100)}%`).join(' · ')}</p>`;
-
-    $('#stem-toggles').innerHTML = S.stemBuffers ? STEMS.map(k => `<button data-stem="${k}" class="${P.mute[k] ? '' : 'on'}" style="border-color:${Render.STEM_COLORS[k]}">${k}</button>`).join('')
-      : '<small style="color:var(--dim)">Enable "Render stem audio" to listen to stems.</small>';
-    $('#energy-legend').innerHTML = ['mix', ...STEMS].map(k => `<span><i style="background:${Render.STEM_COLORS[k]}"></i>${k}</span>`).join('') + '<span><i style="background:#ff5e5e"></i>drop</span>';
-
+  /* ---------------- tabs & canvases ---------------- */
+  function setTab(t) {
+    S.tab = t;
+    $$('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+    $$('.tab').forEach(d => (d.hidden = d.dataset.tab !== t));
+    if (t === 'corpus') renderCorpus();
     drawCanvases();
-
-    $('#sections').innerHTML = r.sections.map(s => item(Render.labelColor(r, s.label), `${esc(s.name)} <small>${fmt(s.start)}–${fmt(s.end)} · ${s.bars} bars · label ${s.label} · energy ${Math.round(s.energy * 100)}%</small>
-      <small>drums ${pct(s.drums)} · bass ${pct(s.bass)} · vox ${pct(s.vocals)} · other ${pct(s.other)}${s.chords.length ? ' · ' + esc(s.chords.slice(0, 8).join(' ')) : ''}</small>`, s.start, s.end)).join('');
-
-    $('#buildups').innerHTML = (r.buildups.length ? r.buildups.map(b => item('#ffffff', `${b.bars}-bar build-up${b.dropAfter ? ` → drop (+${b.dropDb} dB low end)` : ''}
-      <small>${fmt(b.start)}–${fmt(b.end)} · ${esc(b.techniques.join(', ') || 'general intensity rise')}</small>`, b.start, b.end + 4)).join('') : '<small style="color:var(--dim)">No clear build-ups detected.</small>')
-      + r.drops.map(d => item('#ff5e5e', `Drop at ${fmt(d.time)} <small>low end +${d.lowJumpDb} dB</small>`, Math.max(0, d.time - 4), d.time + 8)).join('');
-
-    $('#hooks').innerHTML = r.hooks.length ? r.hooks.map((h, i) => item('#ffd166', `Hook ${i + 1}: ${esc(h.kind)} <small>${h.bars} bar${h.bars > 1 ? 's' : ''} · repeats ×${h.count} · ${esc(h.section || '')} · sim ${h.similarity}</small>
-      <small>${h.melody.length ? 'melody: ' + esc(h.melody.slice(0, 12).join(' ')) : ''} ${h.chords.length ? '· chords: ' + esc([...new Set(h.chords)].join(' ')) : ''}</small>`, h.start, h.end)).join('')
-      : '<small style="color:var(--dim)">No strong repeated hooks found.</small>';
-    $('#motifs').innerHTML = r.melody.motifs.map(m => item('#b18cff', `Motif (${m.length} notes) ×${m.count} <small>intervals ${m.intervals.join(' ')} · e.g. ${esc(m.example.join(' '))}</small>`, m.times[0], m.times[0] + 3)).join('');
-
-    const ms = r.melody.stats;
-    $('#melody-stats').innerHTML = ms ? `<p style="font-size:13px">Range ${ms.range.low}–${ms.range.high} (${ms.range.semitones} st) · stepwise ${pct(ms.stepwise)} · leaps ${pct(ms.leaps)} · ${ms.notesPerSecond} notes/s · bass degrees: ${esc(r.bass.degrees.join(', '))}</p>` : '';
-
-    $('#chords').innerHTML = `<p style="font-size:13px">Key <b>${esc(r.key.name)}</b> (${r.key.camelot}) · alt: ${esc(r.key.alternatives.join(', '))}</p>
-      ${r.chords.loops.length ? '<div class="list">' + r.chords.loops.map(l => item('#4fd1ff', `${esc(l.chords.join(' – '))} <small>${esc(l.roman.join(' – '))} · ${l.bars}-bar loop ×${l.count}</small>`)).join('') + '</div>' : ''}
-      <p class="mono" style="margin-top:10px">${esc(r.chords.barChords.join(' | '))}</p>`;
-
-    const d = r.drums, rowsHtml = ['kick', 'snare', 'hat'].map(k => gridRow(k, d.grid[k])).join('') + gridRow('bass', r.bass.grid);
-    $('#groove').innerHTML = `<div class="tags">${d.tags.map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div>
-      <div class="grid16">${rowsHtml}</div>
-      <p class="mono">kick  ${d.consensus.kick}<br>snare ${d.consensus.snare}<br>hat   ${d.consensus.hat}<br>bass  ${r.bass.pattern}</p>
-      <p style="font-size:13px;color:var(--dim)">x = ≥50% of bars, o = 25–50% · swing 8th ${d.swing8}% / 16th ${d.swing16}% · density ${d.density} hits/beat</p>`;
   }
-
   function drawCanvases() {
     const r = S.r; if (!r) return;
-    Render.structure($('#cv-structure'), r); Render.spectrogram($('#cv-spec'), r); Render.energy($('#cv-energy'), r);
-    Render.roll($('#cv-roll'), r); Render.chroma($('#cv-chroma'), r); Render.ssm($('#cv-ssm'), r);
+    if (S.tab === 'song') { Render.structure($('#cv-structure'), r); Render.energy($('#cv-energy'), r); Render.chroma($('#cv-chroma'), r); Render.spectrogram($('#cv-spec'), r); Render.ssm($('#cv-ssm'), r); }
+    else if (S.tab === 'patterns') { Render.patternMap($('#cv-map'), r, S.selBar); Render.roll($('#cv-roll'), r); }
+    else if (S.tab === 'sound') { Render.tonal($('#cv-tonal'), r); Render.pump($('#cv-pump'), r); }
     updatePlayheads(currentTime());
   }
   let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(drawCanvases, 200); });
 
-  /* ---------- player ---------- */
-  function currentTime() { return P.playing ? getCtx().currentTime - P.startAt : P.offset; }
+  /* ---------------- html helpers ---------------- */
+  const tile = (v, l) => `<div class="tile"><b>${v}</b><span>${l}</span></div>`;
+  const item = (color, html, start, end) => `<div class="item"><span class="sw" style="background:${color}"></span><div class="grow">${html}</div>${start !== undefined ? `<button data-play="${start}" data-end="${end}">▶︎</button>` : ''}</div>`;
+  const cellsRow = (label, cells, rgb) => (label === null ? '' : `<span class="lbl">${label}</span>`) +
+    cells.map((c, i) => `<span class="c${i % 4 === 0 ? ' beat' : ''}" style="background:rgba(${rgb},${(0.08 + 0.92 * Math.min(1, c.a)).toFixed(2)})"${c.title ? ` title="${c.title}"` : ''}>${c.t || ''}</span>`).join('');
+  const cellsVel = s => Array.from({ length: 16 }, (_, i) => { const c = s ? s[i] : '.', v = !c || c === '.' ? 0 : +c; return { a: v / 9, t: v ? c : '' }; });
+  const cellsSym = s => Array.from({ length: 16 }, (_, i) => { const c = s ? s[i] : '.'; return { a: !c || c === '.' ? 0 : c === '-' ? 0.3 : 0.9, t: !c || c === '.' || c === '-' ? '' : c }; });
+  const cellsNotes = notes => { const cells = Array.from({ length: 16 }, () => ({ a: 0, t: '' }));
+    (notes || []).forEach(([st, midi, len]) => { cells[st] = { a: 0.9, t: NOTE[midi % 12] }; for (let j = 1; j < len && st + j < 16; j++) if (!cells[st + j].t) cells[st + j] = { a: 0.3, t: '' }; });
+    return cells; };
+  const noteList = notes => (notes || []).map(n => NOTE[n[1] % 12] + (Math.floor(n[1] / 12) - 1)).join(' ');
+  const idTag = (L, b) => (L.ids[b] ? ` <b style="color:${Render.laneColor(L, L.ids[b])}">${L.ids[b]}</b>` : '');
+  function barAt(t) { const B = S.r ? S.r.bars : []; let lo = 0, hi = B.length - 1, ans = -1; while (lo <= hi) { const m = (lo + hi) >> 1; if (B[m].start <= t) { ans = m; lo = m + 1; } else hi = m - 1; } return ans; }
+
+  /* ---------------- SONG tab ---------------- */
+  function renderSong() {
+    const r = S.r, g = r.global;
+    $('#summary').innerHTML = `<h2>${esc(r.fileName)}</h2><div class="tiles">
+      ${tile(g.bpm.toFixed(1), 'BPM · stability ' + pct(g.beatStability))}${tile(esc(r.key.name), esc(r.key.scale) + ' · ' + r.key.camelot)}${tile(fmt(r.duration), 'Duration')}
+      ${tile(pct(g.danceability), 'Danceability*')}${tile(g.swing16 + '%', 'Swing 16th')}${tile(g.swing8 + '%', 'Swing 8th')}
+      ${tile(g.syncopation, 'Syncopation')}${tile(pct(g.repetition), 'Repetition')}${tile(r.sections.length, 'Sections')}
+      ${tile(r.hooks.length, 'Hooks')}${tile(r.buildups.length + ' / ' + r.drops.length, 'Builds / drops')}${tile(g.loudnessDb + ' dB', 'Loudness (RMS)')}</div>
+      <div class="tags" style="margin-top:8px">${r.drums.tags.map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div>
+      <p class="small dim">*heuristic · alternative keys: ${esc(r.key.alternatives.join(', '))} · stem balance: ${STEMS.map(k => `${k} ${pct(g.stemBalance[k])}`).join(' · ')}</p>`;
+
+    $('#stem-toggles').innerHTML = S.stemBuffers
+      ? STEMS.map(k => `<button data-stem="${k}" class="${P.mute[k] ? '' : 'on'}" style="border-color:${Render.STEM_COLORS[k]}">${k}</button>`).join('')
+      : '<small class="dim">No stem audio for this track (batch mode, or “Stem audio” was off).</small>';
+    $('#energy-legend').innerHTML = ['mix', ...STEMS].map(k => `<span><i style="background:${Render.STEM_COLORS[k]}"></i>${k}</span>`).join('') + '<span><i style="background:#ff5e5e"></i>drop</span>';
+
+    $('#sections').innerHTML = r.sections.map(s => item(Render.labelColor(r, s.label), `${esc(s.name)} <small>${fmt(s.start)}–${fmt(s.end)} · ${s.bars} bars · label ${s.label} · energy ${pct(s.energy)}</small>
+      <small>drums ${pct(s.drums)} · bass ${pct(s.bass)} · vox ${pct(s.vocals)} · other ${pct(s.other)}${s.chords.length ? ' · ' + esc(s.chords.slice(0, 8).join(' ')) : ''}</small>`, s.start, s.end)).join('');
+
+    const A = r.arrangement;
+    $('#blocks').innerHTML = `<p class="small">Entry order: ${A.entry.map(e => `${LBL[e.k]} <span class="dim">(bar ${e.bar + 1})</span>`).join(' → ') || '–'}</p><div class="list">` +
+      A.blocks.map((b, i) => item(Render.labelColor(r, r.sections[i].label), `${esc(b.name)} <small>${b.bars} bars ≈ ${b.blocks} × 8-bar block${b.blocks > 1 ? 's' : ''} · brightness ${b.sweep[0]} → ${b.sweep[1]}</small>
+        <small>${esc(b.parts.map(p => LBL[p] || p).join(', ') || 'no parts detected')}${b.events.length ? ' · ' + esc(b.events.join(', ')) : ''}</small>`, b.start, b.end)).join('') + '</div>';
+
+    $('#buildups').innerHTML = (r.buildups.length ? r.buildups.map(b => item('#ffffff', `${b.bars}-bar build-up${b.dropAfter ? ` → drop (+${b.dropDb} dB low end)` : ''}
+      <small>${fmt(b.start)}–${fmt(b.end)} · ${esc(b.techniques.join(', ') || 'general intensity rise')}</small>`, b.start, b.end + 4)).join('') : '<small class="dim">No clear build-ups detected.</small>')
+      + r.drops.map(d => item('#ff5e5e', `Drop at ${fmt(d.time)} <small>low end +${d.lowJumpDb} dB</small>`, Math.max(0, d.time - 4), d.time + 8)).join('');
+
+    $('#hooks').innerHTML = r.hooks.length ? r.hooks.map((h, i) => item('#ffd166', `Hook ${i + 1}: ${esc(h.kind)} <small>${h.bars} bar${h.bars > 1 ? 's' : ''} · repeats ×${h.count} · ${esc(h.section || '')} · sim ${h.similarity}</small>
+      <small>${h.melody.length ? 'melody: ' + esc(h.melody.slice(0, 12).join(' ')) : ''} ${h.chords.length ? '· chords: ' + esc([...new Set(h.chords)].join(' ')) : ''}</small>`, h.start, h.end)).join('')
+      : '<small class="dim">No strong repeated hooks found.</small>';
+    $('#motifs').innerHTML = r.melody.motifs.map(m => item('#b18cff', `Motif (${m.length} notes) ×${m.count} <small>intervals ${m.intervals.join(' ')} · e.g. ${esc(m.example.join(' '))}</small>`, m.times[0], m.times[0] + 3)).join('');
+
+    const T = r.chords.types, TN = { maj: 'major', min: 'minor', dom7: '7', maj7: 'maj7', min7: 'm7' };
+    $('#chords').innerHTML = `<p class="small">Key <b>${esc(r.key.name)}</b> · scale <b>${esc(r.key.scale)}</b> · ${r.key.camelot}<br>
+      Chord types: ${Object.entries(T).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${TN[k]} ${pct(v)}`).join(' · ') || '–'}</p>
+      ${r.chords.loops.length ? '<div class="list">' + r.chords.loops.map(l => item('#4fd1ff', `${esc(l.chords.join(' – '))} <small>${esc(l.roman.join(' – '))} · ${l.bars}-bar loop ×${l.count}</small>`)).join('') + '</div>' : ''}
+      <p class="mono" style="margin-top:10px">${esc(r.chords.barChords.join(' | '))}</p>`;
+  }
+
+  /* ---------------- PATTERNS tab ---------------- */
+  function renderPatterns() {
+    const r = S.r, PI = r.patterns.inst, F = r.feel.parts;
+    $('#map-labels').innerHTML = r.patterns.lanes.map(k => `<div>${SHORT[k]}</div>`).join('');
+
+    const lines = [...DRUMS, 'bass'].map(k => [k, PI[k].main2]);
+    const allTxt = lines.filter(([, s]) => s).map(([k, s]) => `${k}: '${s}',`).join('\n');
+    $('#main2').innerHTML = lines.map(([k, s]) => `<div class="copyline"><span class="l2">${LBL[k]}</span><code>${s ? esc(s) : '—'}</code>${s ? `<button data-copy="${esc(s)}">copy</button>` : ''}</div>`).join('')
+      + `<div class="buttons" style="margin-top:6px"><button data-copy="${esc(allTxt)}">Copy all</button></div>`;
+
+    $('#inst-patterns').innerHTML = [...DRUMS, 'bass', 'lead'].map(k => {
+      const L = PI[k];
+      if (!L.list.length) return `<div class="inst"><h3>${LBL[k]} <small class="dim">not detected</small></h3></div>`;
+      const ent = r.arrangement.entry.find(e => e.k === k), top = L.list.slice().sort((a, b) => b.count - a.count).slice(0, 8);
+      return `<div class="inst"><h3>${LBL[k]} <small class="dim">${L.list.length} pattern${L.list.length > 1 ? 's' : ''} · plays in ${pct(r.arrangement.activity[k])} of bars${ent ? ' · enters bar ' + (ent.bar + 1) : ''}</small></h3>` +
+        top.map(p => { const bar = r.bars[p.first];
+          const cells = k === 'lead' ? cellsNotes(L.notes[p.first]) : k === 'bass' ? cellsSym(p.pattern) : cellsVel(p.pattern);
+          return `<div class="pat"><span class="pid" style="background:${Render.laneColor(L, p.id)}">${p.id}</span>
+            <div class="mid"><div class="grid16 nolbl">${cellsRow(null, cells, RGB[k])}</div><code>${esc(k === 'lead' ? noteList(L.notes[p.first]) : p.pattern)}</code></div>
+            <span class="cnt">×${p.count}</span><button data-sel="${p.first}" title="show bar">⌕</button><button data-loop="${bar.start},${bar.end}" title="loop">⟳</button></div>`; }).join('') +
+        (L.list.length > 8 ? `<small class="dim">+ ${L.list.length - 8} rarer patterns (fills, variations)</small>` : '') + '</div>';
+    }).join('');
+
+    $('#feel').innerHTML = `<p class="small dim">Timing is relative to the kick on the beat. + = late / laid back, − = early / pushed. 50% swing = straight, ~66% = triplet shuffle.</p>
+      <table class="tbl"><tr><th>part</th><th>timing</th><th>16th swing</th><th>8th swing</th><th>hits</th></tr>
+      ${DRUMS.map(k => F[k] ? `<tr><td>${LBL[k]}</td><td>${sign(F[k].offsetMs)} ms</td><td>${na(F[k].swing16, '%')}</td><td>${na(F[k].swing8, '%')}</td><td>${F[k].hits}</td></tr>`
+        : `<tr><td>${LBL[k]}</td><td colspan="4" class="dim">too few hits</td></tr>`).join('')}</table>
+      <h3 class="h3">Accent profile (average velocity 1–9 per step)</h3>
+      <div class="grid16">${DRUMS.filter(k => F[k]).map(k => cellsRow(SHORT[k], F[k].velByStep.map(v => ({ a: v / 9, t: v ? Math.round(v) : '' })), RGB[k])).join('')}</div>`;
+
+    const d = r.drums;
+    $('#groove').innerHTML = `<div class="tags">${d.tags.map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div>
+      <div class="grid16">${DRUMS.map(k => cellsRow(SHORT[k], d.grid[k].map(p => ({ a: p, title: Math.round(p * 100) + '%' })), RGB[k])).join('')}${cellsRow('bass', r.bass.grid.map(p => ({ a: p, title: Math.round(p * 100) + '%' })), RGB.bass)}</div>
+      <p class="small dim">Share of bars (where the part plays) with a hit on each 16th · density ${d.density} hits/beat · syncopation ${d.syncopation}</p>
+      <p class="small">Bass letters: ${Object.entries(r.bass.letters).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<b>${esc(k)}</b> ${pct(v)}`).join(' · ') || '–'}</p>`;
+
+    const ms = r.melody.stats;
+    $('#melody-stats').innerHTML = ms ? `<p class="small">Range ${ms.range.low}–${ms.range.high} (${ms.range.semitones} st) · stepwise ${pct(ms.stepwise)} · leaps ${pct(ms.leaps)} · ${ms.notesPerSecond} notes/s · bass degrees: ${esc(r.bass.degrees.join(', '))}</p>` : '';
+  }
+  function renderBarDetail(b) {
+    const r = S.r; if (!r || !r.bars.length) return;
+    b = Math.max(0, Math.min(r.bars.length - 1, b)); S.selBar = b;
+    const PI = r.patterns.inst, bar = r.bars[b], sec = r.sections.find(s => bar.start >= s.start - 0.05 && bar.start < s.end);
+    const ch = [0, 1, 2, 3].map(j => r.chords.beats[bar.beat + j] || 'N');
+    const rows = DRUMS.map(k => cellsRow(SHORT[k] + idTag(PI[k], b), cellsVel(PI[k].bars[b]), RGB[k])).join('')
+      + cellsRow('bass' + idTag(PI.bass, b), cellsSym(PI.bass.bars[b]), RGB.bass)
+      + cellsRow('lead' + idTag(PI.lead, b), cellsNotes(PI.lead.notes[b]), RGB.lead);
+    $('#bar-detail').innerHTML = `<div class="bar-head"><button data-sel="${b - 1}">◀</button><b>Bar ${b + 1}</b><button data-sel="${b + 1}">▶</button>
+      <small class="dim">${fmt(bar.start)}${sec ? ' · ' + esc(sec.name) : ''}${PI.vocals.ids[b] ? ' · vocals' : ''}</small><span style="flex:1"></span>
+      <button data-play="${bar.start}" data-end="${bar.end}">▶︎ bar</button><button data-loop="${bar.start},${bar.end}">⟳ loop</button></div>
+      <div class="grid16">${rows}</div>
+      <p class="small">Chords per beat: <b>${ch.map(esc).join(' · ')}</b></p>`;
+    if (S.tab === 'patterns') Render.patternMap($('#cv-map'), r, b);
+  }
+  $('#cv-map').addEventListener('click', e => {
+    if (!S.r) return; const rect = e.currentTarget.getBoundingClientRect(), b = barAt((e.clientX - rect.left) / rect.width * S.r.duration);
+    if (b >= 0) renderBarDetail(b);
+  });
+
+  /* ---------------- SOUND tab ---------------- */
+  function renderSound() {
+    const r = S.r, s = r.sound, g = r.global;
+    $('#sound-tiles').innerHTML = `<div class="tiles">
+      ${tile(g.loudnessDb + ' dB', 'Loudness (RMS)')}${tile(g.peakDb + ' dB', 'Peak')}${tile(g.dynamicRangeDb + ' dB', 'Dynamic range')}
+      ${tile(na(s.pumpDb, ' dB'), 'Sidechain pump')}${tile(na(s.kickDecayMs, ' ms'), 'Kick decay (−20 dB)')}${tile(na(s.chatDecayMs, ' ms'), 'Closed hat decay')}
+      ${tile(na(s.ohatDecayMs, ' ms'), 'Open hat decay')}${tile(pct(s.widthAll), 'Stereo width')}</div>
+      <p class="small dim">Stem balance: ${STEMS.map(k => `${k} ${pct(g.stemBalance[k])}`).join(' · ')} · mix level per band (dB): ${s.tonal.bands.map((b, i) => `${b} ${s.tonal.mixDb[i]}`).join(' · ')}</p>`;
+  }
+
+  /* ---------------- CORPUS ---------------- */
+  const CK = 'dda-corpus-v2';
+  const loadCorpus = () => { try { return JSON.parse(localStorage.getItem(CK) || '[]'); } catch (e) { return []; } };
+  const saveCorpus = c => { try { localStorage.setItem(CK, JSON.stringify(c)); return true; } catch (e) { alert('Browser storage is full – export the corpus and remove some tracks.'); return false; } };
+  function addToCorpus(r) {
+    if (!r || !r.summary) return;
+    const c = loadCorpus(), style = $('#opt-style').value;
+    const e = { ...r.summary, id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), file: r.fileName, style, added: new Date().toISOString().slice(0, 10) };
+    const i = c.findIndex(x => x.file === e.file && x.style === e.style); if (i >= 0) c[i] = e; else c.push(e);
+    if (saveCorpus(c) && S.tab === 'corpus') renderCorpus();
+  }
+  function aggregate(list) {
+    if (!list.length) return null;
+    const nums = a => a.filter(v => typeof v === 'number' && isFinite(v)).sort((x, y) => x - y);
+    const q = (a, p) => { const s = nums(a); return s.length ? +s[Math.min(s.length - 1, Math.round(p * (s.length - 1)))].toFixed(1) : null; };
+    const avgArr = arrs => { arrs = arrs.filter(a => Array.isArray(a)); if (!arrs.length) return null; const o = new Array(arrs[0].length).fill(0);
+      arrs.forEach(a => a.forEach((v, i) => (o[i] += v || 0))); return o.map(v => +(v / arrs.length).toFixed(3)); };
+    const avgObj = objs => { objs = objs.filter(Boolean); const o = {}; objs.forEach(x => { for (const k in x) o[k] = (o[k] || 0) + x[k]; });
+      for (const k in o) o[k] = +(o[k] / (objs.length || 1)).toFixed(3); return o; };
+    const count = arr => { const o = {}; arr.forEach(v => { if (v != null && v !== '') o[v] = (o[v] || 0) + 1; }); return Object.entries(o).sort((a, b) => b[1] - a[1]); };
+    const parts = {};
+    for (const k of [...DRUMS, 'bass', 'lead']) {
+      const steps = list.map(e => e.steps && e.steps[k]), fe = list.map(e => (e.feel && e.feel[k]) || null);
+      parts[k] = { steps: avgArr(steps), present: +(steps.filter(a => a && Math.max(...a) >= 0.25).length / list.length).toFixed(2),
+        vel: avgArr(list.map(e => e.vel && e.vel[k])), offsetMs: q(fe.map(f => f && f.offsetMs), 0.5), swing16: q(fe.map(f => f && f.swing16), 0.5),
+        variety: q(list.map(e => e.variety && e.variety[k]), 0.5), top: count(list.map(e => (e.main2 && e.main2[k]) || null)).slice(0, 10) };
+    }
+    const col = f => list.map(f);
+    return { tracks: list.length,
+      bpm: { median: q(col(e => e.bpm), 0.5), p10: q(col(e => e.bpm), 0.1), p90: q(col(e => e.bpm), 0.9) },
+      keys: count(col(e => e.tonic + ' ' + e.scale)).slice(0, 6), scales: count(col(e => e.scale)),
+      swing16: q(col(e => e.swing16), 0.5), swing8: q(col(e => e.swing8), 0.5), danceability: q(col(e => e.danceability), 0.5),
+      pumpDb: q(col(e => e.pumpDb), 0.5), kickDecayMs: q(col(e => e.kickDecayMs), 0.5), chatDecayMs: q(col(e => e.chatDecayMs), 0.5), ohatDecayMs: q(col(e => e.ohatDecayMs), 0.5),
+      loudnessDb: q(col(e => e.loudnessDb), 0.5), dynamicRangeDb: q(col(e => e.dynamicRangeDb), 0.5),
+      stemBalance: avgObj(col(e => e.stemBalance)), tonalDb: avgArr(col(e => e.tonalDb)), width: avgArr(col(e => e.width)),
+      chordTypes: avgObj(col(e => e.chordTypes)), bassLetters: avgObj(col(e => e.bassLetters)), loops: count(list.flatMap(e => e.loops || [])).slice(0, 8),
+      sectionBars: count(list.flatMap(e => (e.sections || []).map(s => s.bars))).slice(0, 8), phrase8: q(col(e => e.phrase8), 0.5),
+      firstIn: count(col(e => e.entry && e.entry[0])).slice(0, 4), buildBars: q(list.flatMap(e => e.buildBars || []), 0.5),
+      dropsPerTrack: +(list.reduce((a, e) => a + (e.drops || 0), 0) / list.length).toFixed(1), tags: count(list.flatMap(e => e.tags || [])).slice(0, 8), parts };
+  }
+  function renderCorpus() {
+    const all = loadCorpus(), f = S.cf, list = f === 'all' ? all : all.filter(e => e.style === f), A = aggregate(list);
+    let h = `<section class="card"><h2>Corpus · ${all.length} track${all.length === 1 ? '' : 's'}</h2>
+      <p class="small dim">Every analysed song can add a compact summary (no audio) to this browser. Together they show what a style has in common – tempo, grooves, feel, harmony, arrangement, sound – as data for the Dasco engine.</p>
+      <div class="buttons"><select id="corpus-filter">${['all', ...STYLES].map(s => `<option value="${s}"${s === f ? ' selected' : ''}>${STYLE_NAMES[s]} (${s === 'all' ? all.length : all.filter(e => e.style === s).length})</option>`).join('')}</select>
+      <button data-act="add">+ Add current song</button><button data-act="learned">Export learned.js</button><button data-act="export">Export JSON</button><button data-act="import">Import JSON</button><button data-act="clear">Clear…</button></div></section>`;
+    if (!A) { $('#corpus').innerHTML = h + '<section class="card"><p class="dim">No tracks here yet. Pick a style above the file picker, then choose one or many songs – each analysis is added automatically.</p></section>'; return; }
+    const pa = A.parts, show = [...DRUMS, 'bass'], TN = { maj: 'major', min: 'minor', dom7: '7', maj7: 'maj7', min7: 'm7' };
+    h += `<section class="card"><h2>${STYLE_NAMES[f]} · ${A.tracks} track${A.tracks > 1 ? 's' : ''}</h2><div class="tiles">
+      ${tile(na(A.bpm.median), `BPM (${na(A.bpm.p10)}–${na(A.bpm.p90)})`)}${tile(na(A.swing16, '%'), 'Swing 16th')}${tile(na(A.pumpDb, ' dB'), 'Pump')}
+      ${tile(na(A.kickDecayMs, ' ms'), 'Kick decay')}${tile(na(A.loudnessDb, ' dB'), 'Loudness')}${tile(na(A.dynamicRangeDb, ' dB'), 'Dynamic range')}
+      ${tile(pct(A.phrase8), '8-bar sections')}${tile(A.dropsPerTrack, 'Drops / track')}</div>
+      <p class="small">Keys: ${A.keys.map(([k, c]) => `${esc(k)} ×${c}`).join(' · ')}</p>
+      <div class="tags">${A.tags.map(([t, c]) => `<span class="tag">${esc(t)} ${Math.round(c / A.tracks * 100)}%</span>`).join('')}</div></section>`;
+    h += `<section class="card"><h2>Groove DNA</h2><p class="small dim">Step probability per instrument, averaged over tracks.</p>
+      <div class="grid16">${show.map(k => (pa[k].steps ? cellsRow(SHORT[k], pa[k].steps.map(p => ({ a: p, title: Math.round(p * 100) + '%' })), RGB[k]) : '')).join('')}</div>
+      <h3 class="h3">Accents (average velocity)</h3>
+      <div class="grid16">${DRUMS.map(k => (pa[k].vel ? cellsRow(SHORT[k], pa[k].vel.map(v => ({ a: v / 9, t: v ? Math.round(v) : '' })), RGB[k]) : '')).join('')}</div>
+      <table class="tbl"><tr><th>part</th><th>in tracks</th><th>timing</th><th>16th swing</th><th>patterns / track</th></tr>
+      ${show.map(k => `<tr><td>${LBL[k]}</td><td>${pct(pa[k].present)}</td><td>${pa[k].offsetMs == null ? '–' : sign(pa[k].offsetMs) + ' ms'}</td><td>${na(pa[k].swing16, '%')}</td><td>${na(pa[k].variety)}</td></tr>`).join('')}</table></section>`;
+    h += `<section class="card"><h2>Harmony &amp; bass</h2>
+      <p class="small">Scales: ${A.scales.map(([s, c]) => `${esc(s)} ×${c}`).join(' · ')}</p>
+      <p class="small">Chord types: ${Object.entries(A.chordTypes).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${TN[k] || k} ${pct(v)}`).join(' · ')}</p>
+      <p class="small">Common loops: ${A.loops.map(([l, c]) => `<b>${esc(l)}</b> ×${c}`).join(' · ') || '–'}</p>
+      <p class="small">Bass letters: ${Object.entries(A.bassLetters).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<b>${esc(k)}</b> ${pct(v)}`).join(' · ') || '–'}</p></section>`;
+    h += `<section class="card"><h2>Arrangement &amp; sound</h2>
+      <p class="small">Section lengths (bars): ${A.sectionBars.map(([b, c]) => `${b} ×${c}`).join(' · ')}<br>First instrument in: ${A.firstIn.map(([k, c]) => `${LBL[k] || k} ×${c}`).join(' · ')}<br>
+      Typical build-up: ${na(A.buildBars, ' bars')} · closed hat ${na(A.chatDecayMs, ' ms')} · open hat ${na(A.ohatDecayMs, ' ms')}</p>
+      <p class="small">Stem balance: ${STEMS.map(k => `${k} ${pct(A.stemBalance[k])}`).join(' · ')}</p>
+      ${A.tonalDb ? `<p class="small">Mix level per band (dB): ${['20', '60', '120', '250', '500', '1k', '2k', '4k', '8k+'].map((b, i) => `${b} ${A.tonalDb[i].toFixed(1)}`).join(' · ')}</p>` : ''}</section>`;
+    h += `<section class="card"><h2>Pattern library from the corpus</h2><p class="small dim">Most common main 2-bar patterns – copy them as lines for DRUM_T / BASS_LIB.</p>` +
+      show.map(k => { const top = pa[k].top; if (!top.length) return '';
+        const js = top.map(([s, c]) => `'${s}', // ×${c}`).join('\n');
+        return `<div class="inst"><h3>${LBL[k]} <button data-copy="${esc(js)}">copy as JS</button></h3>${top.map(([s, c]) => `<div class="copyline"><code>${esc(s)}</code><span class="small dim">×${c}</span></div>`).join('')}</div>`; }).join('') + '</section>';
+    h += `<section class="card"><h2>Tracks</h2><div class="list">${list.slice().reverse().map(e => `<div class="item"><div class="grow">${esc(e.file)}
+      <small>${STYLE_NAMES[e.style] || esc(e.style)} · ${e.bpm} BPM · ${esc(e.tonic + ' ' + e.scale)} · ${fmt(e.duration)} · ${e.added}</small></div><button data-act="del" data-id="${e.id}">✕</button></div>`).join('')}</div></section>`;
+    $('#corpus').innerHTML = h;
+  }
+  function exportLearned() {
+    const all = loadCorpus(); if (!all.length) return alert('The corpus is empty.');
+    const styles = {}; for (const s of STYLES) { const l = all.filter(e => e.style === s); if (l.length) styles[s] = aggregate(l); }
+    const out = { generated: new Date().toISOString(), tool: 'Disco Dasco Song Analyzer v2', tracks: all.length, all: aggregate(all), styles };
+    download(new Blob([`// generated by Disco Dasco Song Analyzer v2 – statistics only, no audio\nconst LEARNED = ${JSON.stringify(out, null, 1)};\n`], { type: 'text/javascript' }), 'learned.js');
+  }
+  function corpusAct(a, id) {
+    if (a === 'add') { if (!S.r) return alert('Analyse a song first.'); addToCorpus(S.r); renderCorpus(); }
+    else if (a === 'del') { saveCorpus(loadCorpus().filter(e => e.id !== id)); renderCorpus(); }
+    else if (a === 'clear') { if (confirm('Delete all tracks from the corpus?')) { saveCorpus([]); renderCorpus(); } }
+    else if (a === 'export') download(new Blob([JSON.stringify(loadCorpus(), null, 1)], { type: 'application/json' }), 'dasco-corpus.json');
+    else if (a === 'import') $('#corpus-import').click();
+    else if (a === 'learned') exportLearned();
+  }
+  $('#corpus-import').addEventListener('change', async e => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    try { const inc = JSON.parse(await f.text()); if (!Array.isArray(inc)) throw new Error('not a corpus file');
+      const c = loadCorpus(), ids = new Set(c.map(x => x.id)); let n = 0;
+      inc.forEach(x => { if (x && x.id && !ids.has(x.id)) { c.push(x); n++; } });
+      if (saveCorpus(c)) { renderCorpus(); alert(`Imported ${n} track${n === 1 ? '' : 's'}.`); }
+    } catch (err) { alert('Import failed: ' + err.message); }
+  });
+  document.addEventListener('change', e => { if (e.target.id === 'corpus-filter') { S.cf = e.target.value; renderCorpus(); } });
+
+  /* ---------------- player ---------------- */
+  function currentTime() {
+    if (!P.playing) return P.offset;
+    let t = getCtx().currentTime - P.startAt;
+    if (P.loop && t >= P.loop.end) { const L = P.loop.end - P.loop.start; t = P.loop.start + ((t - P.loop.start) % L); }
+    return t;
+  }
   function stopNodes() { P.nodes.forEach(n => { try { n.src.stop(); } catch (e) {} }); P.nodes = []; }
-  function stop() { if (P.playing) P.offset = currentTime(); stopNodes(); P.playing = false; P.endT = null; $('#btn-play').textContent = '▶︎'; }
-  function playFrom(t, endT) {
-    if (!S.r) return;
+  function stop() { if (P.playing) P.offset = currentTime(); stopNodes(); P.playing = false; P.endT = null; P.loop = null; $('#btn-play').textContent = '▶︎'; }
+  function playFrom(t, endT, loop) {
+    if (!S.r || !S.original) return;
     const ctx = getCtx(); if (ctx.resume) ctx.resume();
     stopNodes(); P.offset = Math.max(0, Math.min(t, S.r.duration - 0.05));
     const when = ctx.currentTime + 0.04;
     const list = P.mode === 'stems' && S.stemBuffers ? STEMS.map(k => [k, S.stemBuffers[k]]) : [['mix', S.original]];
-    for (const [name, buf] of list) { const src = ctx.createBufferSource(); src.buffer = buf; const g = ctx.createGain();
-      g.gain.value = P.mode === 'stems' && P.mute[name] ? 0 : 1; src.connect(g); g.connect(ctx.destination); src.start(when, P.offset); P.nodes.push({ name, src, g }); }
-    P.startAt = when - P.offset; P.playing = true; P.endT = endT || null; $('#btn-play').textContent = '❚❚';
-    requestAnimationFrame(tick);
+    for (const [name, buf] of list) {
+      const src = ctx.createBufferSource(); src.buffer = buf;
+      if (loop) { src.loop = true; src.loopStart = loop.start; src.loopEnd = loop.end; }
+      const g = ctx.createGain(); g.gain.value = P.mode === 'stems' && P.mute[name] ? 0 : 1;
+      src.connect(g); g.connect(ctx.destination); src.start(when, P.offset); P.nodes.push({ name, src, g });
+    }
+    P.startAt = when - P.offset; P.playing = true; P.endT = endT || null; P.loop = loop || null; S.lastBar = -1;
+    $('#btn-play').textContent = '❚❚';
+    const id = ++P.tickId; requestAnimationFrame(() => tick(id));
   }
-  function tick() {
-    if (!P.playing) return;
+  function tick(id) {
+    if (!P.playing || id !== P.tickId) return;
     const t = currentTime();
-    if ((P.endT && t >= P.endT) || t >= S.r.duration) { stop(); if (t >= S.r.duration) P.offset = 0; updatePlayheads(P.offset); return; }
-    updatePlayheads(t); requestAnimationFrame(tick);
+    if (!P.loop && ((P.endT && t >= P.endT) || t >= S.r.duration)) { stop(); if (t >= S.r.duration) P.offset = 0; updatePlayheads(P.offset); return; }
+    updatePlayheads(t); requestAnimationFrame(() => tick(id));
   }
   function updatePlayheads(t) {
     if (!S.r) return;
-    const x = (t / S.r.duration) * 100;
-    document.querySelectorAll('.ph').forEach(el => (el.style.left = x + '%'));
+    const x = t / S.r.duration * 100;
+    $$('.ph').forEach(el => (el.style.left = x + '%'));
     $('#time').textContent = `${fmt(t)} / ${fmt(S.r.duration)}`;
+    const b = barAt(t);
+    if (b !== S.lastBar) {
+      S.lastBar = b;
+      const bar = S.r.bars[b], sec = bar && S.r.sections.find(s => bar.start >= s.start - 0.05 && bar.start < s.end);
+      $('#now').textContent = b >= 0 ? `bar ${b + 1}${sec ? ' · ' + sec.name : ''}${P.loop ? ' · looping' : ''}` : '';
+      if (P.playing && b >= 0 && S.tab === 'patterns' && $('#opt-follow').checked) renderBarDetail(b);
+    }
   }
+  function setMode(m) { P.mode = m; $$('#mode button').forEach(x => x.classList.toggle('on', x.dataset.mode === m)); }
   $('#btn-play').addEventListener('click', () => (P.playing ? stop() : playFrom(P.offset)));
-  $('#mode').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.mode === 'stems' && !S.stemBuffers) return alert('Stems were not rendered. Re-analyze with "Render stem audio" on.');
-    P.mode = b.dataset.mode; document.querySelectorAll('#mode button').forEach(x => x.classList.toggle('on', x === b));
-    if (P.playing) playFrom(currentTime(), P.endT); });
-  $('#stem-toggles').addEventListener('click', e => { const b = e.target.closest('button[data-stem]'); if (!b) return;
+  $('#mode').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.mode === 'stems' && !S.stemBuffers) return alert('No stem audio for this track. Analyse a single song with “Stem audio” switched on.');
+    const loop = P.loop, endT = P.endT; setMode(b.dataset.mode);
+    if (P.playing) playFrom(currentTime(), endT, loop);
+  });
+  $('#stem-toggles').addEventListener('click', e => {
+    const b = e.target.closest('button[data-stem]'); if (!b) return;
     const k = b.dataset.stem; P.mute[k] = !P.mute[k]; b.classList.toggle('on', !P.mute[k]);
-    P.nodes.forEach(n => { if (n.name === k) n.g.gain.value = P.mute[k] ? 0 : 1; }); });
-  document.addEventListener('click', e => { const b = e.target.closest('button[data-play]'); if (b) playFrom(+b.dataset.play, +b.dataset.end); });
-  document.querySelectorAll('canvas.seek').forEach(cv => cv.addEventListener('click', e => {
+    P.nodes.forEach(n => { if (n.name === k) n.g.gain.value = P.mute[k] ? 0 : 1; });
+  });
+  $$('canvas.seek').forEach(cv => cv.addEventListener('click', e => {
     if (!S.r) return; const rect = cv.getBoundingClientRect(), t = (e.clientX - rect.left) / rect.width * S.r.duration;
-    if (P.playing) playFrom(t); else { P.offset = t; updatePlayheads(t); } }));
+    if (P.playing) playFrom(t); else { P.offset = t; updatePlayheads(t); }
+  }));
 
-  /* ---------- export ---------- */
-  function download(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000); }
-  const baseName = () => S.fileName.replace(/\.[^.]+$/, '') || 'track';
-  $('#btn-json').addEventListener('click', () => { if (!S.r) return; const { viz, stems, ...rest } = S.r; download(new Blob([JSON.stringify(rest, null, 2)], { type: 'application/json' }), baseName() + '.analysis.json'); });
-  $('#btn-cards').addEventListener('click', () => { if (!S.r) return; download(new Blob([JSON.stringify(S.r.cards, null, 2)], { type: 'application/json' }), baseName() + '.discodasco-cards.json'); });
-  $('#btn-stems').addEventListener('click', () => { if (!S.r || !S.r.stems) return alert('Stems were not rendered.');
-    STEMS.forEach((k, i) => setTimeout(() => download(encodeWav(S.r.stems[k], S.r.sampleRate), `${baseName()}.${k}.wav`), i * 700)); });
+  /* ---------------- global buttons ---------------- */
+  async function copyText(t, btn) {
+    try { await navigator.clipboard.writeText(t); }
+    catch (e) { const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch (_) {} ta.remove(); }
+    if (btn) { const o = btn.textContent; btn.textContent = '✓ copied'; setTimeout(() => (btn.textContent = o), 900); }
+  }
+  document.addEventListener('click', e => {
+    const t = e.target.closest('button'); if (!t) return;
+    const d = t.dataset;
+    if (d.play !== undefined) playFrom(+d.play, +d.end);
+    else if (d.loop !== undefined) { const [a, b] = d.loop.split(',').map(Number); playFrom(a, null, { start: a, end: b }); }
+    else if (d.sel !== undefined) { renderBarDetail(+d.sel); if (t.closest('.inst')) $('#bar-card').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+    else if (d.copy !== undefined) copyText(d.copy, t);
+    else if (d.act) corpusAct(d.act, d.id);
+    else if (d.tab) setTab(d.tab);
+  });
+
+  /* ---------------- export ---------------- */
+  function download(blob, name) {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  }
+  const base = () => ((S.r && S.r.fileName) || 'track').replace(/\.[^.]+$/, '');
+  const jsonBlob = o => new Blob([JSON.stringify(o, null, 1)], { type: 'application/json' });
+  $('#btn-json').addEventListener('click', () => { if (!S.r) return; const { viz, stems, ...rest } = S.r; download(jsonBlob(rest), base() + '.analysis.json'); });
+  $('#btn-dasco').addEventListener('click', () => { if (S.r) download(jsonBlob(S.r.dasco), base() + '.dasco.json'); });
+  $('#btn-stems').addEventListener('click', () => {
+    if (!S.r || !S.r.stems) return alert('No stem audio for this track. Analyse a single song with “Stem audio” switched on.');
+    STEMS.forEach((k, i) => setTimeout(() => download(encodeWav(S.r.stems[k], S.r.sampleRate), `${base()}.${k}.wav`), i * 700));
+  });
   function encodeWav(x, sr) {
     const n = x.length, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf), ws = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
     ws(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); ws(8, 'WAVE'); ws(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
@@ -1227,6 +1632,9 @@ const Render = (() => {
     for (let i = 0; i < n; i++) { const s = Math.max(-1, Math.min(1, x[i])); v.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true); }
     return new Blob([buf], { type: 'audio/wav' });
   }
+
+  /* ---------------- boot ---------------- */
+  setTab('song');
 })();
 </script>
 </body>
