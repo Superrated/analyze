@@ -2766,5 +2766,123 @@ window.DDA5 = { V, inst, FN, O, F, route, mtof, actx, stopAll, playEvents, reren
   show();
 })();
 </script>
+<!-- ===================== v7: RULEBOOK – generation rules mined from the analysed tracks ===================== -->
+<script>
+'use strict';
+(() => {
+  const eng = document.querySelector('.tab[data-tab="engine"]'); if (!window.DDA3 || !eng) { console.warn('v7 needs the v5 block'); return; }
+  const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const DIG = c => !!c && c !== '.' && c !== '-', pc = v => Math.round(v * 100) + '%', r2 = v => (v == null ? null : +(+v).toFixed(2));
+  const nums = a => a.filter(v => typeof v === 'number' && isFinite(v)).sort((x, y) => x - y), med = a => { const s = nums(a); return s.length ? s[s.length >> 1] : null; };
+  const top = a => { const f = {}; a.forEach(v => { if (v != null && v !== '') f[v] = (f[v] || 0) + 1; }); return Object.entries(f).sort((x, y) => y[1] - x[1]); }, mode = a => (top(a)[0] || [null])[0];
+  const share = (a, f) => (a.length ? a.filter(f).length / a.length : 0);
+  const PART = { kick: 'drums', snare: 'drums', chat: 'drums', ohat: 'drums', perc: 'perc', chank: 'guitar', bass: 'bass', lead: 'hook', vocals: 'vocals' };
+  const corpus = () => { try { return JSON.parse(localStorage.getItem('dda-corpus-v2') || '[]'); } catch (e) { return []; } };
+  let R = null, lastR = null, lastSig = null, STYLE = null;
+  const html = '<section class="card" id="v7-rules"></section>', host = $('#v6-card');
+  host ? host.insertAdjacentHTML('afterend', html) : eng.insertAdjacentHTML('afterbegin', html);
+  const base = window.DDA3.onResult; window.DDA3.onResult = (r, buf) => { R = r; base(r, buf); };
+
+  /* ---------- rule facts for one track ---------- */
+  function facts(r) {
+    const P = r.patterns.inst, nB = r.bars.length, L = r.summary.phraseBars || 4, on = (k, b, i) => DIG((P[k].bars[b] || '')[i]);
+    const hits = (k, b) => { let c = 0; for (let i = 0; i < 16; i++) if (on(k, b, i)) c++; return c; }, typ = k => med(r.bars.map((_, b) => hits(k, b)).filter(v => v > 0));
+    let kb = 0, kn = 0, ob = 0, o = 0;
+    for (let b = 0; b < nB; b++) { if (!P.bass.bars[b] || !P.kick.bars[b]) continue;
+      for (let i = 0; i < 16; i++) { const ba = on('bass', b, i); if (on('kick', b, i)) { kn++; if (ba) kb++; } else { o++; if (ba) ob++; } } }
+    const secStart = b => { const s = r.sections.find(x => x.barRange && b >= x.barRange[0] && b < x.barRange[1]); return s ? s.barRange[0] : 0; };
+    const ends = []; for (let b = 0; b < nB; b++) if ((b - secStart(b)) % L === L - 1) ends.push(b);
+    const fills = {}; for (const k of ['snare', 'kick', 'perc', 'chat']) { const t = typ(k); if (t != null && ends.length) fills[k] = r2(share(ends, b => hits(k, b) >= t + 2)); }
+    const kT = typ('kick') || 4, sum = (k, a, c) => { let s = 0; for (let b = a; b < c && b < nB; b++) s += hits(k, b); return s; };
+    const builds = r.buildups.map(u => { const mid = Math.max(u.startBar + 1, u.endBar - 2), n = u.endBar - mid;
+      return { bars: u.bars, tech: u.techniques, drop: !!u.dropAfter, kickOut: sum('kick', mid, u.endBar) < 0.5 * kT * n, roll: sum('snare', mid, u.endBar) > 1.5 * sum('snare', u.startBar, u.startBar + n) + 1 }; });
+    const blk = r.arrangement.blocks, parts = b => (b ? [...new Set(b.parts.map(p => PART[p] || p))] : []), S = r.sections;
+    const breaks = S.map((s, i) => ({ s, i })).filter(({ s, i }) => i > 0 && i < S.length - 1 && s.drums < 0.4 && s.bars >= 4).map(({ s, i }) => ({ bars: s.bars, at: r2(s.start / r.duration), bassOut: s.bass < 0.4,
+      keeps: parts(blk[i]).filter(p => p !== 'drums').concat(s.other > 0.45 ? ['chords'] : []), jump: r2(S[i + 1].energy - s.energy) }));
+    const hv = (r.feel.parts.chat || {}).velByStep, mz = ix => { const v = ix.map(i => hv[i]).filter(x => x > 0); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+    const offA = hv && mz([2, 6, 10, 14]), onA = hv && mz([0, 4, 8, 12]), edge = b => (b ? { bars: b.bars, parts: parts(b) } : null);
+    return { bassOnKick: kn ? r2(kb / kn) : null, bassOffKick: o ? r2(ob / o) : null, fills, builds, breaks, hatAccent: offA && onA ? +(offA - onA).toFixed(1) : null,
+      intro: edge(blk[0]), outro: edge(blk[blk.length - 1]), order: S.map(s => s.name.replace(/ \d+$/, '')), secBars: S.map(s => s.bars).filter(Boolean) };
+  }
+
+  /* ---------- aggregate a style into rules ---------- */
+  function rules(L) {
+    const N = L.length, out = [], J = { tracks: N }, add = (g, t, s) => out.push([g, t, s || '']), F = L.map(e => e.rules).filter(Boolean), C = L.map(e => e.card).filter(Boolean);
+    const avg = k => { const a = L.map(e => e.steps && e.steps[k]).filter(x => x && Math.max(...x) > 0.2); return a.length ? a[0].map((_, i) => r2(a.reduce((s, x) => s + x[i], 0) / a.length)) : null; };
+    const st = (p, lo, hi) => p.map((v, i) => (v >= lo && v < hi ? i + 1 : null)).filter(Boolean).join(' ');
+    const list = (pairs, n, f = x => x) => pairs.slice(0, n).map(([v, c]) => `${f(v)} ×${c}`).join(' · ');
+    J.drums = {};
+    for (const [k, nm] of [['kick', 'Kick'], ['snare', 'Snare / clap'], ['chat', 'Closed hat'], ['ohat', 'Open hat'], ['perc', 'Percussion']]) { const p = avg(k); if (!p) continue; J.drums[k] = p;
+      const some = st(p, 0.3, 0.75); add('Drums', `${nm}: always on steps ${st(p, 0.75, 2) || '–'}${some ? ` · sometimes on ${some}` : ''}`, `in ${pc(share(L, e => e.steps && e.steps[k] && Math.max(...e.steps[k]) > 0.2))} of tracks`); }
+    const ha = med(F.map(f => f.hatAccent)); if (ha != null) { J.drums.hatOffbeatAccent = ha; add('Drums', `Hats: offbeats are ${Math.abs(ha)} velocity step${Math.abs(ha) === 1 ? '' : 's'} ${ha >= 0 ? 'louder' : 'softer'} than on-beats`); }
+    const bp = avg('bass'), onK = med(F.map(f => f.bassOnKick)), offK = med(F.map(f => f.bassOffKick)); J.bass = { steps: bp, onKick: onK, offKick: offK };
+    if (bp) add('Bass', `Most likely steps: ${st(bp, 0.5, 2) || '–'}${st(bp, 0.25, 0.5) ? ` · sometimes ${st(bp, 0.25, 0.5)}` : ''}`);
+    if (onK != null && offK != null) add('Bass', `${onK < offK * 0.7 ? 'Bass avoids the kick' : onK > offK * 1.3 ? 'Bass locks onto the kick' : 'Bass plays through the kick'}: on ${pc(onK)} of kick steps vs ${pc(offK)} of other steps`, `${F.length}/${N} tracks`);
+    const bs = top(C.map(c => c.bass && c.bass.style)); if (bs.length) { J.bass.styles = Object.fromEntries(bs); add('Bass', `Styles: ${list(bs, 4)}`); }
+    const bl = {}; L.forEach(e => e.bassLetters && Object.entries(e.bassLetters).forEach(([k, v]) => (bl[k] = (bl[k] || 0) + v / N)));
+    const blS = Object.entries(bl).sort((a, b) => b[1] - a[1]); if (blS.length) { J.bass.letters = Object.fromEntries(blS.map(([k, v]) => [k, r2(v)])); add('Bass', `Notes used: ${blS.slice(0, 5).map(([k, v]) => `${k} ${pc(v)}`).join(' · ')}`, '0 root · o octave · 3 · 5 · b seventh · L leading'); }
+    const nl = med(C.map(c => c.bass && c.bass.noteLen)), reg = mode(C.map(c => c.bass && c.bass.register)); if (nl != null) { J.bass.noteLen = nl; J.bass.register = reg; add('Bass', `Typical note: ${nl} step${nl === 1 ? '' : 's'} long, around ${reg}`); }
+    const lb = mode(C.map(c => c.chords && c.chords.bars)), sv = med(C.map(c => c.chords && c.chords.sevenths)), lps = top(L.flatMap(e => (e.loops || []).slice(0, 1))), sc = top(L.map(e => e.scale));
+    J.chords = { loopBars: lb ? +lb : null, sevenths: sv, loops: lps.slice(0, 5), scales: Object.fromEntries(sc), stabs: r2(share(C, c => c.chords && c.chords.stabs)) };
+    if (lb) add('Chords', `Loops are usually ${lb} bars long · ${pc(sv || 0)} of chords are 7ths`);
+    if (lps.length) add('Chords', `Common progressions: ${list(lps, 4)}`); if (sc.length) add('Chords', `Scales: ${list(sc, 4)}`);
+    if (C.length) add('Chords', `Rhythmic stabs / chank in ${pc(J.chords.stabs)} of tracks`);
+    const ph = mode(L.map(e => e.phraseBars)), fl = {}; ['snare', 'kick', 'perc', 'chat'].forEach(k => { const v = med(F.map(f => f.fills && f.fills[k])); if (v != null) fl[k] = v; });
+    const hold = med(C.map(c => c.drums && c.drums.kick && c.drums.kick.conf)); J.fills = { phraseBars: ph ? +ph : null, atPhraseEnd: fl, patternHold: hold };
+    if (ph) add('Fills & variation', `Phrases are ${ph} bars long – put fills in bar ${ph}`);
+    Object.entries(fl).filter(([, v]) => v >= 0.1).forEach(([k, v]) => add('Fills & variation', `${k[0].toUpperCase() + k.slice(1)} fill at the end of ${pc(v)} of phrases`, `${F.length}/${N} tracks`));
+    if (hold != null) add('Fills & variation', `The main kick pattern holds ${pc(hold)} of the time – vary the other ${pc(1 - hold)}`);
+    const B = F.flatMap(f => f.builds); J.build = { perTrack: F.length ? r2(B.length / F.length) : null };
+    if (B.length) { const tech = top(B.flatMap(b => b.tech)); Object.assign(J.build, { bars: +mode(B.map(b => b.bars)), kickOut: r2(share(B, b => b.kickOut)), snareRoll: r2(share(B, b => b.roll)), toDrop: r2(share(B, b => b.drop)), techniques: Object.fromEntries(tech.map(([t, c]) => [t, r2(c / B.length)])) });
+      add('Build-ups', `${J.build.perTrack} per track, usually ${J.build.bars} bars long`, `${B.length} build-ups in ${F.length} tracks`);
+      add('Build-ups', `Kick drops out before the end in ${pc(J.build.kickOut)} · snare roll in ${pc(J.build.snareRoll)} · ${pc(J.build.toDrop)} end in a drop`);
+      if (tech.length) add('Build-ups', `Techniques: ${tech.slice(0, 5).map(([t, c]) => `${t} ${pc(c / B.length)}`).join(' · ')}`); }
+    const K = F.flatMap(f => f.breaks); J.breakdown = { perTrack: F.length ? r2(K.length / F.length) : null };
+    if (K.length) { const kp = top(K.flatMap(b => b.keeps)); Object.assign(J.breakdown, { bars: +mode(K.map(b => b.bars)), at: med(K.map(b => b.at)), bassOut: r2(share(K, b => b.bassOut)), keeps: Object.fromEntries(kp.map(([p, c]) => [p, r2(c / K.length)])), energyJump: med(K.map(b => b.jump)) });
+      add('Breakdowns', `${J.breakdown.perTrack} per track, usually ${J.breakdown.bars} bars, around ${pc(J.breakdown.at)} into the song`, `${K.length} breakdowns in ${F.length} tracks`);
+      add('Breakdowns', `Drums out · bass also out in ${pc(J.breakdown.bassOut)} · keeps playing: ${kp.slice(0, 4).map(([p, c]) => `${p} ${pc(c / K.length)}`).join(' · ') || 'almost nothing'}`);
+      add('Breakdowns', `Energy jumps by ${pc(J.breakdown.energyJump || 0)} when the beat returns`); }
+    const edge = (key, nm) => { const E = F.map(f => f[key]).filter(Boolean); if (!E.length) return; const pt = top(E.flatMap(x => x.parts)); J[key] = { bars: +mode(E.map(x => x.bars)), parts: Object.fromEntries(pt.map(([p, c]) => [p, r2(c / E.length)])) };
+      add('Arrangement', `${nm}: usually ${J[key].bars} bars with ${pt.filter(([, c]) => c / E.length >= 0.5).map(([p]) => p).join(', ') || 'very little'}`); };
+    edge('intro', 'Intro'); edge('outro', 'Outro');
+    const sb = mode(F.flatMap(f => f.secBars)), en = top(L.map(e => (e.entry || []).slice(0, 3).join(' → '))), od = top(F.map(f => f.order.slice(0, 4).join(' → ')));
+    J.arrangement = { sectionBars: sb ? +sb : null, entry: en.slice(0, 3), opening: od.slice(0, 3), dropsPerTrack: r2(L.reduce((a, e) => a + (e.drops || 0), 0) / N) };
+    if (sb) add('Arrangement', `Sections are most often ${sb} bars · ${J.arrangement.dropsPerTrack} drops per track`);
+    if (en.length && en[0][0]) add('Arrangement', `Parts enter in this order: ${list(en, 2)}`); if (od.length) add('Arrangement', `Typical opening: ${list(od, 2)}`);
+    const kit = top(C.map(c => c.drums && c.drums.kit)), fo = {}; ['snare', 'chat', 'ohat', 'perc', 'chank'].forEach(k => { const v = med(C.map(c => c.feel && c.feel.offsetsMs && c.feel.offsetsMs[k])); if (v != null) fo[k] = v; });
+    const sbal = {}; L.forEach(e => e.stemBalance && Object.entries(e.stemBalance).forEach(([k, v]) => (sbal[k] = r2((sbal[k] || 0) + v / N))));
+    J.sound = { bpm: [med(L.map(e => e.bpm)), nums(L.map(e => e.bpm))[0], nums(L.map(e => e.bpm)).pop()], kits: Object.fromEntries(kit), kickDecayMs: med(L.map(e => e.kickDecayMs)), hatMs: [med(L.map(e => e.chatDecayMs)), med(L.map(e => e.ohatDecayMs))],
+      swing16: med(L.map(e => e.swing16)), offsetsMs: fo, pumpDb: med(L.map(e => e.pumpDb)), tiltDb: med(C.map(c => c.mix && c.mix.tiltDb)), stemBalance: sbal };
+    add('Sound & mix', `Tempo ${Math.round(J.sound.bpm[0])} BPM (range ${Math.round(J.sound.bpm[1])}–${Math.round(J.sound.bpm[2])}) · swing ${J.sound.swing16 ?? 50}%`);
+    if (kit.length) add('Sound & mix', `Kits: ${list(kit, 3)} · kick decay ${J.sound.kickDecayMs ?? '–'} ms · hats ${J.sound.hatMs[0] ?? '–'} / ${J.sound.hatMs[1] ?? '–'} ms`);
+    if (Object.keys(fo).length) add('Sound & mix', `Timing vs. kick: ${Object.entries(fo).map(([k, v]) => `${k} ${v > 0 ? '+' : ''}${v} ms`).join(' · ')}`);
+    add('Sound & mix', `Sidechain pump ${J.sound.pumpDb ?? '–'} dB · brightness tilt ${J.sound.tiltDb ?? '–'} dB · balance: ${Object.entries(sbal).map(([k, v]) => `${k} ${pc(v)}`).join(' · ')}`);
+    return { out, J };
+  }
+
+  function show() {
+    const el = $('#v7-rules'); if (!el) return; const C = corpus(), styles = [...new Set(C.map(e => e.style))];
+    if (!styles.length) { el.innerHTML = '<h2>Rulebook</h2><p class="small dim">Analyse tracks with a style tag – the rules they share appear here.</p>'; return; }
+    if (!styles.includes(STYLE)) STYLE = styles[0];
+    const all = C.filter(e => e.style === STYLE), L = all.filter(e => !e.card || e.card.grade !== 'C'), { out, J } = L.length ? rules(L) : { out: [], J: {} }, nF = L.filter(e => e.rules).length;
+    const groups = [...new Set(out.map(x => x[0]))];
+    el.innerHTML = `<h2>Rulebook · ${esc(STYLE)} · ${L.length} track${L.length === 1 ? '' : 's'}</h2>
+      <div class="chips">${styles.map(s => `<button data-v7="${esc(s)}" class="${s === STYLE ? 'on' : ''}">${esc(s)}</button>`).join('')}</div>
+      <p class="small dim">Generation rules shared by these tracks. Steps are 16ths, 1–16.${all.length > L.length ? ` ${all.length - L.length} grade-C track(s) left out.` : ''}
+      ${L.length < 8 ? ' <span style="color:#ffd166">Fewer than 8 tracks – treat these as hints, not rules.</span>' : ''}${nF < L.length ? ` Build-up, breakdown and fill rules use ${nF} of ${L.length} tracks – re-analyse older ones to include them.` : ''}</p>
+      ${groups.map(g => `<h3 class="h3">${g}</h3><table class="tbl">${out.filter(x => x[0] === g).map(x => `<tr><td>${esc(x[1])}</td><td class="dim" style="white-space:nowrap">${esc(x[2])}</td></tr>`).join('')}</table>`).join('')}
+      <div class="buttons" style="margin-top:10px"><button data-copy="${esc(`RULES.${STYLE} = ${JSON.stringify(J, null, 1)};`)}">copy RULES.${esc(STYLE)}</button></div>`;
+  }
+  document.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.v7) { STYLE = b.dataset.v7; show(); } else if (b.dataset.tab === 'engine') setTimeout(show, 0); });
+  setInterval(() => {
+    if (!R || !R.summary || R.summary.phraseBars == null) return; const sig = R._drumRep || 'raw'; if (R === lastR && sig === lastSig) return;
+    lastR = R; lastSig = sig;
+    try { const f = facts(R), C = corpus(); let ch = false; C.forEach(x => { if (x.file === R.fileName) { x.rules = f; ch = true; } }); if (ch) localStorage.setItem('dda-corpus-v2', JSON.stringify(C)); } catch (er) { console.warn(er); }
+    setTimeout(show, 900);   // after v6 has stored its card
+  }, 700);
+  show();
+})();
+</script>
 </body>
 </html>
