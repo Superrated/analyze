@@ -2470,5 +2470,188 @@ const Render = (() => {
     } };
 })();
 </script>
+  <!-- ===================== v4.1 PATCH: stricter drum detection ===================== -->
+<script>
+'use strict';
+(() => {
+  if (!window.DDA3 || !window.DDA3.onResult) { console.warn('v4.1 drum patch: v4 add-on not found'); return; }
+  const base = window.DDA3.onResult, $ = s => document.querySelector(s);
+  const LANES = ['kick', 'snare', 'chat', 'ohat', 'perc', 'chank'];
+  const NAMES = { kick: 'kick', snare: 'snare', chat: 'c-hat', ohat: 'o-hat', perc: 'perc', chank: 'stabs' };
+  const BANDS = [['kick', 'bp', 40, 130], ['snare', 'bp', 1500, 6000], ['hat', 'hp', 7000], ['perc', 'bp', 180, 600], ['chank', 'bp', 600, 3000]];
+  const BAND_OF = { kick: 'kick', snare: 'snare', chat: 'hat', ohat: 'hat', perc: 'perc', chank: 'chank' };
+  /* min = minimum pop-out in dB, rise = minimum attack steepness in dB over ~4 ms */
+  const LCFG = { kick: { min: 6, rise: 5 }, snare: { min: 5, rise: 4 }, chat: { min: 4, rise: 3 }, ohat: { min: 4, rise: 3 }, perc: { min: 7, rise: 5 }, chank: { min: 5, rise: 4 } };
+  /* drop = how far below the song's strong hits a hit may be; frac = how regular a step must be within a section */
+  const LEV = { strict: { drop: 9, add: 2, frac: 0.3 }, normal: { drop: 12, add: 0, frac: 0.2 }, loose: { drop: 16, add: -2, frac: 0.12 } };
+  const DIG = c => !!c && c !== '.' && c !== '-';
+  const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
+  const pct = (a, p) => { if (!a.length) return 0; const s = a.slice().sort((x, y) => x - y); return s[clamp(Math.round(p * (s.length - 1)), 0, s.length - 1)]; };
+  const pause = () => new Promise(res => setTimeout(res, 0));
+  const DC = { level: localStorage.getItem('dda-drum-level') || 'normal', cur: null, envCache: new WeakMap() };
+
+  /* ---------- UI ---------- */
+  const anchor = $('#v4-voices');
+  if (anchor) anchor.insertAdjacentHTML('beforebegin', `<div class="opts4" style="align-items:center;margin-top:6px">Drum detection
+    <select id="dc-level">${['strict', 'normal', 'loose', 'raw'].map(l => `<option value="${l}"${l === DC.level ? ' selected' : ''}>${l === 'raw' ? 'raw (no cleanup)' : l}</option>`).join('')}</select>
+    <span id="dc-report"></span></div>`);
+  const rep = t => { const el = $('#dc-report'); if (el) el.textContent = t; };
+  $('#dc-level') && $('#dc-level').addEventListener('change', e => {
+    DC.level = e.target.value; localStorage.setItem('dda-drum-level', DC.level);
+    if (DC.cur) run(DC.cur.r, DC.cur.buf);
+  });
+
+  /* ---------- sample-level band envelopes of the original audio ---------- */
+  function coefs(type, sr, lo, hi) {
+    if (type === 'hp') { const w = 2 * Math.PI * lo / sr, c = Math.cos(w), al = Math.sin(w) / (2 * 0.707), a0 = 1 + al;
+      return [(1 + c) / 2 / a0, -(1 + c) / a0, (1 + c) / 2 / a0, -2 * c / a0, (1 - al) / a0]; }
+    const f0 = Math.sqrt(lo * hi), bw = Math.log2(hi / lo), w = 2 * Math.PI * f0 / sr, s = Math.sin(w), al = s * Math.sinh(Math.LN2 / 2 * bw * w / s), a0 = 1 + al;
+    return [al / a0, 0, -al / a0, -2 * Math.cos(w) / a0, (1 - al) / a0];
+  }
+  async function envelopes(buf, onProg) {
+    const L = buf.getChannelData(0), R = buf.numberOfChannels > 1 ? buf.getChannelData(1) : L, sr = buf.sampleRate, n = L.length, DEC = 32, m = Math.floor(n / DEC);
+    const g = Math.exp(-1 / (0.003 * sr));
+    const B = BANDS.map(([k, type, lo, hi]) => ({ k, c: coefs(type, sr, lo, hi), st: [0, 0, 0, 0], e: 0, out: new Float32Array(m) }));
+    const CH = 1 << 20;
+    for (let i0 = 0; i0 < n; i0 += CH) {
+      const i1 = Math.min(n, i0 + CH);
+      for (const b of B) {
+        let [x1, x2, y1, y2] = b.st, e = b.e, o = Math.floor(i0 / DEC), c = 0;
+        const [b0, b1, b2, a1, a2] = b.c, out = b.out;
+        for (let i = i0; i < i1; i++) {
+          const x = 0.5 * (L[i] + R[i]), y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
+          x2 = x1; x1 = x; y2 = y1; y1 = y; e = g * e + (1 - g) * y * y;
+          if (++c === DEC) { if (o < m) out[o++] = 10 * Math.log10(e + 1e-12); c = 0; }
+        }
+        b.st = [x1, x2, y1, y2]; b.e = e;
+      }
+      onProg(i1 / n); await pause();
+    }
+    return { rate: sr / DEC, env: Object.fromEntries(B.map(b => [b.k, b.out])) };
+  }
+  /* how much a hit pops out of its band: attack steepness + level jump over what came just before */
+  function feat(env, rate, t) {
+    const i = Math.round(t * rate), lag = 6, lo = Math.max(lag, i - Math.round(0.035 * rate)), hi = Math.min(env.length - 1, i + Math.round(0.04 * rate));
+    let rise = -Infinity, a = i;
+    for (let j = lo; j <= hi; j++) { const d = env[j] - env[j - lag]; if (d > rise) { rise = d; a = j; } }
+    let pre = Infinity; for (let j = Math.max(0, a - Math.round(0.04 * rate)); j <= a - lag; j++) if (env[j] < pre) pre = env[j];
+    let peak = -Infinity; for (let j = a; j <= Math.min(env.length - 1, a + Math.round(0.03 * rate)); j++) if (env[j] > peak) peak = env[j];
+    if (!isFinite(peak)) return { rise: 0, contrast: 0, at: t };
+    if (!isFinite(pre)) pre = peak - 20;
+    return { rise, contrast: peak - pre, at: a / rate };
+  }
+  /* spectral flatness 1–8 kHz: noisy (snare/clap) ≈ high, tonal (guitar/keys) ≈ low */
+  function fft(re, im) {
+    const n = re.length;
+    for (let i = 1, j = 0; i < n; i++) { let bit = n >> 1; for (; j & bit; bit >>= 1) j ^= bit; j ^= bit;
+      if (i < j) { let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; } }
+    for (let len = 2; len <= n; len <<= 1) { const ang = -2 * Math.PI / len, wr = Math.cos(ang), wi = Math.sin(ang);
+      for (let i = 0; i < n; i += len) { let cr = 1, ci = 0;
+        for (let j = 0; j < len / 2; j++) { const a = i + j, b = a + len / 2, tr = re[b] * cr - im[b] * ci, ti = re[b] * ci + im[b] * cr;
+          re[b] = re[a] - tr; im[b] = im[a] - ti; re[a] += tr; im[a] += ti; const nc = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = nc; } } }
+  }
+  function flatnessFn(buf) {
+    const N = 1024, sr = buf.sampleRate, L = buf.getChannelData(0), R = buf.numberOfChannels > 1 ? buf.getChannelData(1) : L;
+    const re = new Float64Array(N), im = new Float64Array(N), w = Float64Array.from({ length: N }, (_, i) => 0.5 - 0.5 * Math.cos(2 * Math.PI * i / N));
+    const k0 = Math.round(1000 * N / sr), k1 = Math.min(N / 2 - 1, Math.round(8000 * N / sr)), cnt = k1 - k0 + 1;
+    return t => { const a = Math.round(t * sr); if (a < 0 || a + N > L.length) return 0;
+      for (let i = 0; i < N; i++) { re[i] = 0.5 * (L[a + i] + R[a + i]) * w[i]; im[i] = 0; } fft(re, im);
+      let lg = 0, ar = 0; for (let k = k0; k <= k1; k++) { const p = re[k] * re[k] + im[k] * im[k] + 1e-15; lg += Math.log(p); ar += p; }
+      return Math.exp(lg / cnt) / (ar / cnt); };
+  }
+
+  /* ---------- the cleaner ---------- */
+  function cleanDrums(r, buf, E, Lv) {
+    const P = r.patterns.inst, nb = r.bars.length, H = {}, before = {};
+    for (const k of LANES) {
+      H[k] = [];
+      P[k].bars.forEach((s, b) => { if (!s) return; const bar = r.bars[b], sd = (bar.end - bar.start) / 16;
+        for (let i = 0; i < 16; i++) if (DIG(s[i])) H[k].push({ b, i, v: +s[i], ...feat(E.env[BAND_OF[k]], E.rate, bar.start + i * sd) }); });
+      before[k] = H[k].length;
+    }
+    const flat = flatnessFn(buf); for (const k of ['snare', 'chank']) H[k].forEach(h => (h.flat = flat(h.at)));
+    /* 1. must pop out of its band, relative to this song's strong hits */
+    for (const k of LANES) {
+      const arr = H[k], C = LCFG[k]; if (!arr.length) continue;
+      const ref = pct(arr.map(h => h.contrast), 0.8), thr = Math.max(C.min + Lv.add, ref - Lv.drop);
+      arr.forEach(h => { h.ref = ref; h.ok = h.contrast >= thr && h.rise >= C.rise + Lv.add / 2; h.vel = clamp(Math.round(9 + (h.contrast - ref) / 2.5), 1, 9); });
+    }
+    /* 2. bleed between instruments */
+    const idx = k => { const m = new Map(); H[k].forEach(h => { if (h.ok) m.set(h.b * 16 + h.i, h); }); return m; };
+    const kickM = idx('kick');
+    const strong = H.snare.filter(h => h.ok && h.contrast >= h.ref - 3).map(h => h.flat), snFlat = strong.length >= 4 ? pct(strong, 0.5) : null;
+    H.snare.forEach(h => { if (!h.ok) return;
+      if (kickM.has(h.b * 16 + h.i) && h.contrast < h.ref - 6) h.ok = false;          // kick click leaking into the snare band
+      if (snFlat != null && h.flat < snFlat * 0.5) h.ok = false; });                   // too tonal: guitar / keys / vocal
+    const snM = idx('snare');
+    for (const k of ['chat', 'ohat']) H[k].forEach(h => { if (h.ok && snM.has(h.b * 16 + h.i) && h.contrast < h.ref - 6) h.ok = false; });   // snare noise in the hat band
+    H.perc.forEach(h => { const key = h.b * 16 + h.i; if (h.ok && (kickM.has(key) || snM.has(key)) && h.contrast < h.ref) h.ok = false; });
+    H.chank.forEach(h => { if (h.ok && snM.has(h.b * 16 + h.i) && snFlat != null && h.flat > snFlat * 0.8) h.ok = false; });       // "stab" that is really the snare
+    /* 3. musical regularity per section */
+    const ranges = (r.sections || []).map(s => s.barRange).filter(x => x && x[1] > x[0]); if (!ranges.length) ranges.push([0, nb]);
+    for (const k of LANES) for (const [b0, b1] of ranges) {
+      const hs = H[k].filter(h => h.ok && h.b >= b0 && h.b < b1); if (!hs.length) continue;
+      const act = new Set(hs.map(h => h.b)).size, cnt = new Array(16).fill(0); hs.forEach(h => cnt[h.i]++);
+      if (['perc', 'chank', 'ohat'].includes(k) && act < Math.max(2, 0.25 * (b1 - b0))) { hs.forEach(h => { if (h.contrast < h.ref) h.ok = false; }); continue; }
+      hs.forEach(h => { if (cnt[h.i] / act >= Lv.frac) return;
+        const fill = (h.b - b0) % 4 === 3 || h.b === b1 - 1;
+        if (!(fill && h.vel >= 6) && h.vel < 8) h.ok = false; });
+    }
+    /* 4. optional lanes must really be part of the song */
+    for (const k of ['perc', 'chank', 'ohat']) { const bars = new Set(H[k].filter(h => h.ok).map(h => h.b)); if (bars.size < 0.08 * nb) H[k].forEach(h => (h.ok = false)); }
+    /* rebuild the bar strings with real velocities */
+    const stats = {};
+    for (const k of LANES) {
+      const rows = Array.from({ length: nb }, () => new Array(16).fill('.')); let kept = 0;
+      H[k].forEach(h => { if (!h.ok) return; kept++; rows[h.b][h.i] = String(h.vel); });
+      P[k].bars = rows.map(a => (a.some(c => c !== '.') ? a.join('') : ''));
+      stats[k] = { before: before[k], kept };
+    }
+    return stats;
+  }
+
+  /* ---------- keep summary & corpus in sync with the cleaned drums ---------- */
+  function patchSummary(r) {
+    const s = r.summary; if (!s || !s.steps) return; const P = r.patterns.inst;
+    for (const k of LANES) {
+      const bars = P[k].bars, c = new Array(16).fill(0), vs = new Array(16).fill(0), vc = new Array(16).fill(0); let act = 0;
+      bars.forEach(str => { if (!str) return; act++; for (let i = 0; i < 16; i++) if (DIG(str[i])) { c[i]++; vs[i] += +str[i]; vc[i]++; } });
+      s.steps[k] = c.map(v => +(act ? v / act : 0).toFixed(2));
+      if (s.vel) s.vel[k] = vs.map((v, i) => (vc[i] ? +(v / vc[i]).toFixed(1) : 0));
+      const f = new Map(), first = new Map();
+      for (let b = 0; b + 1 < bars.length; b += 2) if (bars[b] && bars[b + 1]) {
+        const key = (bars[b] + bars[b + 1]).replace(/[1-9]/g, 'x'); f.set(key, (f.get(key) || 0) + 1); if (!first.has(key)) first.set(key, bars[b] + bars[b + 1]); }
+      let best = null, bc = 0; for (const [kk, v] of f) if (v > bc) { bc = v; best = kk; }
+      if (s.main2) s.main2[k] = best ? first.get(best) : null;
+    }
+    try {
+      const C = JSON.parse(localStorage.getItem('dda-corpus-v2') || '[]'); let changed = false;
+      C.forEach(e => { if (e.file === r.fileName) { e.steps = { ...e.steps, ...s.steps }; if (s.vel) e.vel = { ...e.vel, ...s.vel }; if (s.main2) e.main2 = { ...e.main2, ...s.main2 }; e.drumClean = DC.level; changed = true; } });
+      if (changed) localStorage.setItem('dda-corpus-v2', JSON.stringify(C));
+    } catch (e) {}
+  }
+
+  /* ---------- wrap the v4 entry point ---------- */
+  async function run(r, buf) {
+    const token = {}; DC.cur = { r, buf, token };
+    const P = r.patterns.inst;
+    if (!r._rawDrums) r._rawDrums = Object.fromEntries(LANES.map(k => [k, P[k].bars.slice()]));
+    LANES.forEach(k => (P[k].bars = r._rawDrums[k].slice()));
+    let stats = null;
+    if (DC.level !== 'raw') {
+      let E = DC.envCache.get(buf);
+      if (!E) { E = await envelopes(buf, p => { if (DC.cur.token === token) rep(` · checking drum hits… ${Math.round(p * 100)}%`); }); DC.envCache.set(buf, E); }
+      stats = cleanDrums(r, buf, E, LEV[DC.level]);
+    }
+    patchSummary(r);
+    setTimeout(() => patchSummary(r), 1500);   // the app adds the corpus entry right after analysis – patch it again once it exists
+    if (DC.cur.token !== token) return;
+    rep(stats ? ' · kept ' + LANES.filter(k => stats[k].before).map(k => `${NAMES[k]} ${Math.round(stats[k].kept / stats[k].before * 100)}%`).join(' · ')
+              : ' · raw detector output (no cleanup)');
+    base(r, buf);
+  }
+  window.DDA3.onResult = (r, buf) => { run(r, buf).catch(e => { console.warn(e); base(r, buf); }); };
+})();
+</script>
 </body>
 </html>
