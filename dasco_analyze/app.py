@@ -4,6 +4,7 @@
     dasco_analyze.app.launch(share=True)   in Colab: prints a link that also works on the phone
 """
 import html
+import json
 import os
 import tempfile
 import time
@@ -69,6 +70,32 @@ def card_html(c):
     return ''.join(out) + '</div>'
 
 
+RESULTS = os.environ.get('DASCO_RESULTS') or os.path.join(tempfile.gettempdir(), 'dasco-results')
+
+
+def recent(limit=10):
+    """Songs that were finished earlier (newest first), so a dropped connection does not lose them."""
+    found = []
+    if os.path.isdir(RESULTS):
+        for d in os.listdir(RESULTS):
+            for f in os.listdir(os.path.join(RESULTS, d)):
+                if f.endswith('.dasco-card.json'):
+                    found.append(os.path.join(RESULTS, d, f))
+    found.sort(key=os.path.getmtime, reverse=True)
+    cards, files = [], []
+    for f in found[:limit]:
+        try:
+            with open(f, encoding='utf-8') as fh:
+                cards.append(card_html(json.load(fh)))
+        except Exception:
+            continue
+        files.append(f)
+        pack = f[:-len('-card.json')] + '.zip'
+        if os.path.exists(pack):
+            files.append(pack)
+    return cards, files
+
+
 def build():
     import gradio as gr
     from .pack import make_pack
@@ -77,7 +104,8 @@ def build():
         if not files:
             yield '<div class="dd-err">Choose one or more songs first.</div>', None
             return
-        out_dir = tempfile.mkdtemp(prefix='dasco-')
+        os.makedirs(RESULTS, exist_ok=True)
+        out_dir = tempfile.mkdtemp(prefix=time.strftime('%Y%m%d-%H%M%S-'), dir=RESULTS)
         from .stems import pick_device
         fast = pick_device() != 'cpu'
         cards, downloads = [], []
@@ -108,7 +136,14 @@ def build():
         go = gr.Button('ANALYSE', variant='primary')
         result = gr.HTML()
         downloads = gr.File(label='Your files: Dasco cards (.json) and stem packs (.zip)', file_count='multiple', interactive=False)
+        again = gr.Button('Connection dropped? Show the songs that are finished')
+
+        def show_recent():
+            cards, fs = recent()
+            return (''.join(cards) if cards else ''), (fs or None)
         go.click(run, [files, style, clean, want_pack], [result, downloads])
+        again.click(show_recent, None, [result, downloads])
+        ui.load(show_recent, None, [result, downloads])
     return ui
 
 
