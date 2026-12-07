@@ -11,12 +11,12 @@ import numpy as np
 TRACKS = {
     # Am F C G, four on the floor, open hat on the offbeat, octave bass
     'a': dict(bpm=120, key='A minor', prog=[(45, 'Am', [57, 60, 64, 67]), (41, 'F', [57, 60, 65, 69]), (36, 'C', [55, 60, 64, 67]), (43, 'G', [55, 59, 62, 67])],
-              kick='9...9...9...9...', snare='....9.......9...', chat='9...9...9...9...', ohat='..9...9...9...9.', bass='0.-.0.o.0.-.5.o.',
-              form=[('d', 4), ('db', 4), ('full', 8), ('brk', 4), ('full', 8), ('db', 4)]),
+              kick='9...9...9...9...', snare='....9.......9...', chat='9...9...9...9...', ohat='..9...9...9...9.', bass='0...0.o.0...5.o.',
+              form=[('D', 4), ('DB', 4), ('DBC', 8), ('C', 4), ('DBC', 8), ('DB', 4)]),
     # Dm Dm Gm A, 126 BPM, extra kick before the bar, 16th hats, syncopated root-and-fifth bass
     'b': dict(bpm=126, key='D minor', prog=[(38, 'Dm', [57, 62, 65, 69]), (38, 'Dm', [57, 62, 65, 69]), (43, 'Gm', [58, 62, 67, 70]), (45, 'A', [57, 61, 64, 69])],
               kick='9...9...9...9.9.', snare='....9.......9...', chat='9.999.999.999.99', ohat='..9...9...9...9.', bass='0..0..5.0..0.5..',
-              form=[('d', 4), ('db', 4), ('full', 8), ('brk', 4), ('full', 12), ('d', 4)]),
+              form=[('D', 4), ('DB', 4), ('DBC', 8), ('C', 4), ('DBC', 12), ('D', 4)]),
 }
 
 
@@ -40,8 +40,9 @@ def make(name='a', sr=44100):
         return np.arange(int(d * sr)) / sr
 
     def kick():
-        t = tt(.25)
-        return np.sin(2 * np.pi * (50 * t + 30 * (1 - np.exp(-t * 30)))) * np.exp(-t * 14)
+        t = tt(.25)                                  # 909-like: pitch drop, a little drive, a click on top
+        body = np.tanh(2.5 * np.sin(2 * np.pi * (52 * t + 2.5 * (1 - np.exp(-t * 60)))) * np.exp(-t * 14)) / np.tanh(2.5)
+        return body + rng.standard_normal(len(t)) * np.exp(-t * 400) * .3
 
     def snare():
         t = tt(.18)
@@ -73,13 +74,13 @@ def make(name='a', sr=44100):
         for _ in range(n):
             t0 = bar * 4 * spb
             root, _name, ch = T['prog'][bar % len(T['prog'])]
-            if 'd' in kind or kind == 'full':
+            if 'D' in kind:
                 for s in range(16):
                     if T['kick'][s] != '.': add('drums', kick(), t0 + s * s16, 0, .9)
                     if T['snare'][s] != '.': add('drums', snare(), t0 + s * s16, 0, .5)
                     if T['ohat'][s] != '.': add('drums', hat(.22), t0 + s * s16, .2, .8)
                     elif T['chat'][s] != '.': add('drums', hat(.05), t0 + s * s16, -.2, .5)
-            if 'b' in kind or kind == 'full':
+            if 'B' in kind:
                 s = 0
                 while s < 16:
                     c = T['bass'][s]
@@ -88,7 +89,7 @@ def make(name='a', sr=44100):
                         while s + ln < 16 and T['bass'][s + ln] == '-': ln += 1
                         add('bass', tone(mt(root + {'0': 0, 'o': 12, '5': 7}[c]), s16 * (ln + .7), 'bass'), t0 + s * s16, 0, .35)
                     s += 1
-            if kind in ('full', 'brk'):
+            if 'C' in kind:
                 for i, m in enumerate(ch):
                     add('other', tone(mt(m), 4 * spb * .98, 'pad'), t0, (i - 1.5) * .4, .08)
             bar += 1

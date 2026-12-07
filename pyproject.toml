@@ -5,10 +5,10 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "dasco-analyze"
 version = "0.1.0"
-description = "Song analyzer for Disco Dasco: Demucs stems and stem packs for the analyzer page"
+description = "Song analyzer for Disco Dasco: Demucs stems, tempo, key, chords, drum and bass patterns"
 readme = "README.md"
 requires-python = ">=3.9"
-dependencies = ["demucs>=4.0.1", "numpy", "soundfile>=0.12"]
+dependencies = ["demucs>=4.0.1", "numpy", "scipy", "librosa>=0.10", "soundfile>=0.12"]
 
 [project.scripts]
 dasco-analyze = "dasco_analyze.cli:main"

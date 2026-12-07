@@ -44,20 +44,42 @@ def write_pack(out, mix, sr, stems, stem_sr, file, model='htdemucs'):
     return out
 
 
-def make_pack(song, out=None, model='htdemucs', device=None, stems_dir=None, max_seconds=None, progress=False):
-    """Separates one song and writes its stem pack. Returns the path of the .zip.
+def make_pack(song, out=None, model='htdemucs', device=None, stems_dir=None, max_seconds=None, progress=False,
+              pack=True, card=True, full=False, style=None):
+    """Separates and analyses one song. Writes next to the song (or into the folder `out`):
+
+        song.dasco.zip           the stem pack for the analyzer page          (pack=True)
+        song.dasco-card.json     the Dasco card: tempo, key, patterns, blocks (card=True)
+        song.analysis.json       every bar: patterns, chords, sections        (full=True)
 
     stems_dir: also write the four stems there as full-quality stereo WAV files.
+    Returns {'pack': path or None, 'card': path or None, 'analysis': the full analysis or None}.
     """
     song = str(song)
     base = os.path.splitext(os.path.basename(song))[0]
-    out = str(out) if out else os.path.join(os.path.dirname(song), base + '.dasco.zip')
+    folder = str(out) if out else os.path.dirname(song)
+    if folder:
+        os.makedirs(folder, exist_ok=True)
     x, sr = load_audio(song)
     if max_seconds:
         x = x[:, :int(max_seconds * sr)]
     stems, ssr = separate(x, sr, model=model, device=device, progress=progress)
+    res = {'pack': None, 'card': None, 'analysis': None}
     if stems_dir:
         os.makedirs(stems_dir, exist_ok=True)
         for k in STEMS:
             sf.write(os.path.join(stems_dir, f'{base}.{k}.wav'), stems[k].T, ssr, subtype='PCM_16')
-    return write_pack(out, x, sr, stems, ssr, os.path.basename(song), model)
+    if pack:
+        res['pack'] = write_pack(os.path.join(folder, base + '.dasco.zip'), x, sr, stems, ssr, os.path.basename(song), model)
+    if card or full:
+        from .analysis import analyze
+        a = analyze(x, sr, stems, ssr, file=os.path.basename(song), style=style, model=model)
+        res['analysis'] = a
+        if card:
+            res['card'] = os.path.join(folder, base + '.dasco-card.json')
+            with open(res['card'], 'w', encoding='utf-8') as f:
+                json.dump(a['card'], f, indent=1, ensure_ascii=False)
+        if full:
+            with open(os.path.join(folder, base + '.analysis.json'), 'w', encoding='utf-8') as f:
+                json.dump(a, f, indent=1, ensure_ascii=False)
+    return res
