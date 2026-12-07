@@ -45,7 +45,7 @@ def write_pack(out, mix, sr, stems, stem_sr, file, model='htdemucs'):
 
 
 def make_pack(song, out=None, model='htdemucs', device=None, stems_dir=None, max_seconds=None, progress=False,
-              pack=True, card=True, full=False, style=None):
+              pack=True, card=True, full=False, style=None, on_stage=None):
     """Separates and analyses one song. Writes next to the song (or into the folder `out`):
 
         song.dasco.zip           the stem pack for the analyzer page          (pack=True)
@@ -53,6 +53,7 @@ def make_pack(song, out=None, model='htdemucs', device=None, stems_dir=None, max
         song.analysis.json       every bar: patterns, chords, sections        (full=True)
 
     stems_dir: also write the four stems there as full-quality stereo WAV files.
+    on_stage: called as on_stage(fraction, text) when a new step starts, for a progress bar.
     Returns {'pack': path or None, 'card': path or None, 'analysis': the full analysis or None}.
     """
     song = str(song)
@@ -60,9 +61,12 @@ def make_pack(song, out=None, model='htdemucs', device=None, stems_dir=None, max
     folder = str(out) if out else os.path.dirname(song)
     if folder:
         os.makedirs(folder, exist_ok=True)
+    stage = on_stage or (lambda f, t: None)
+    stage(0.02, 'Reading the song')
     x, sr = load_audio(song)
     if max_seconds:
         x = x[:, :int(max_seconds * sr)]
+    stage(0.05, 'Splitting into drums, bass, vocals and other (the long part)')
     stems, ssr = separate(x, sr, model=model, device=device, progress=progress)
     res = {'pack': None, 'card': None, 'analysis': None}
     if stems_dir:
@@ -70,9 +74,11 @@ def make_pack(song, out=None, model='htdemucs', device=None, stems_dir=None, max
         for k in STEMS:
             sf.write(os.path.join(stems_dir, f'{base}.{k}.wav'), stems[k].T, ssr, subtype='PCM_16')
     if pack:
+        stage(0.8, 'Writing the stem pack')
         res['pack'] = write_pack(os.path.join(folder, base + '.dasco.zip'), x, sr, stems, ssr, os.path.basename(song), model)
     if card or full:
         from .analysis import analyze
+        stage(0.85, 'Finding beats, chords and patterns')
         a = analyze(x, sr, stems, ssr, file=os.path.basename(song), style=style, model=model)
         res['analysis'] = a
         if card:

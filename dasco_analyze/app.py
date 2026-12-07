@@ -73,19 +73,24 @@ def build():
     import gradio as gr
     from .pack import make_pack
 
-    def run(files, style, clean, want_pack, progress=gr.Progress()):
+    def run(files, style, clean, want_pack, progress=gr.Progress(track_tqdm=True)):
         if not files:
             yield '<div class="dd-err">Choose one or more songs first.</div>', None
             return
         out_dir = tempfile.mkdtemp(prefix='dasco-')
+        from .stems import pick_device
+        fast = pick_device() != 'cpu'
         cards, downloads = [], []
         for i, f in enumerate(files):
             path = f if isinstance(f, str) else f.name
             name = os.path.basename(path)
-            progress(i / len(files), desc=f'{name}: separating the stems and analysing ({i + 1} of {len(files)}). A few minutes per song without a graphics card.')
             t = time.time()
+            head = f'Song {i + 1} of {len(files)} · {name} · '
+
+            def stage(frac, text, i=i, head=head):
+                progress((i + frac) / len(files), desc=head + text + ('' if fast else ' · no graphics card, so a few minutes per song'))
             try:
-                r = make_pack(path, out_dir, model='htdemucs_ft' if clean else 'htdemucs', style=style, pack=want_pack)
+                r = make_pack(path, out_dir, model='htdemucs_ft' if clean else 'htdemucs', style=style, pack=want_pack, on_stage=stage, progress=True)
                 cards.append(card_html(r['analysis']['card']) + f'<div class="dd-dim">Done in {time.time() - t:.0f} s.</div>')
                 downloads += [p for p in (r['card'], r['pack']) if p]
             except Exception as ex:                                  # show it in the window, keep going with the next song
