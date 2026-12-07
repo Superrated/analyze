@@ -89,8 +89,8 @@ canvas{display:block;width:100%;border-radius:10px;background:#0c0716}
 <main>
   <section class="card" id="input-card">
     <label class="drop" id="drop">
-      <input type="file" id="file" accept="audio/*,.mp3,.wav,.m4a,.aac,.flac,.ogg" multiple hidden>
-      <strong>Tap to choose MP3 / WAV files</strong>
+      <input type="file" id="file" accept="audio/*,.mp3,.wav,.m4a,.aac,.flac,.ogg,.zip,application/zip" multiple hidden>
+      <strong>Tap to choose MP3 / WAV files or stem packs (.zip)</strong>
       <small>one song = full analysis · several songs = batch into the corpus · nothing leaves your device</small>
     </label>
     <div class="opts">
@@ -733,6 +733,56 @@ function separateStems(left, right, midMag, nFrames, nBins, opt) {
   return { energy, kick, snare, hat, perc, chank, melF0, melSal, bassF0, bassSal, audio, tonal, midB, sideB };
 }
 
+/* ======================= STEMS from a Python pack (Demucs audio instead of HPSS masks) ======================= */
+/* Same output as separateStems(), but every value is measured on the real stem audio. */
+function stemsFromAudio(left, right, ext, nFrames, nBins, opt) {
+  const { sr, nfft, hop, render, onProgress } = opt, binHz = sr / nfft, len = left.length, fft = new FFT(nfft), win = hann(nfft);
+  const re = new Float32Array(nfft), im = new Float32Array(nfft);
+  const R = f => Math.round(f / binHz);
+  const kLo = R(30), kKick = R(130), kP0 = R(150), kP1 = R(700), kSn0 = R(1000), kSn1 = R(5000), kHat = R(6000), kC0 = R(500), kC1 = R(4000);
+  const EDGES = [20, 60, 120, 250, 500, 1000, 2000, 4000, 8000, 1e9], bandOf = new Int8Array(nBins).fill(-1);
+  for (let k = 0; k < nBins; k++) { const f = k * binHz; for (let b = 0; b < 9; b++) if (f >= EDGES[b] && f < EDGES[b + 1]) bandOf[k] = b; }
+  const tonal = {}; for (const s of STEM_NAMES) tonal[s] = new Float64Array(9); const midB = new Float64Array(9), sideB = new Float64Array(9);
+  const energy = {}; for (const s of STEM_NAMES) energy[s] = new Float32Array(nFrames);
+  const kick = new Float32Array(nFrames), snare = new Float32Array(nFrames), hat = new Float32Array(nFrames), perc = new Float32Array(nFrames), chank = new Float32Array(nFrames);
+  const melF0 = new Float32Array(nFrames).fill(NaN), melSal = new Float32Array(nFrames), bassF0 = new Float32Array(nFrames).fill(NaN), bassSal = new Float32Array(nFrames);
+  const M = {}; for (const s of STEM_NAMES) M[s] = new Float32Array(nBins);
+  const melSpec = new Float32Array(nBins);
+  /* two real signals in one FFT: a in the real part, b in the imaginary part */
+  function pair(a, b, off, outA, outB) {
+    for (let i = 0; i < nfft; i++) { const j = off + i, w = win[i]; re[i] = j < a.length ? a[j] * w : 0; im[i] = j < b.length ? b[j] * w : 0; }
+    fft.transform(re, im);
+    for (let k = 0; k < nBins; k++) { const nk = (nfft - k) & (nfft - 1), ar = re[k], ai = im[k], br = re[nk], bi = -im[nk];
+      outA[k] = 0.5 * Math.hypot(ar + br, ai + bi); outB[k] = 0.5 * Math.hypot(ai - bi, ar - br); }
+  }
+  const mid = new Float32Array(len), sd = new Float32Array(len); for (let i = 0; i < len; i++) { mid[i] = 0.5 * (left[i] + right[i]); sd[i] = 0.5 * (left[i] - right[i]); }
+  const mm = new Float32Array(nBins), ss = new Float32Array(nBins);
+  for (let t = 0; t < nFrames; t++) {
+    const off = t * hop;
+    pair(mid, sd, off, mm, ss); pair(ext.drums, ext.bass, off, M.drums, M.bass); pair(ext.vocals, ext.other, off, M.vocals, M.other);
+    let eD = 0, eB = 0, eV = 0, eO = 0, ek = 0, es = 0, eh = 0, ep = 0, ec = 0;
+    for (let k = 0; k < nBins; k++) {
+      const d2 = M.drums[k] * M.drums[k], b2 = M.bass[k] * M.bass[k], v2 = M.vocals[k] * M.vocals[k], o2 = M.other[k] * M.other[k];
+      eD += d2; eB += b2; eV += v2; eO += o2;
+      if (k >= kLo && k <= kKick) ek += d2;
+      if (k >= kP0 && k <= kP1) ep += d2;
+      if (k >= kSn0 && k <= kSn1) es += d2;
+      if (k >= kHat) eh += d2;
+      if (k >= kC0 && k <= kC1) ec += o2;
+      const bi = bandOf[k];
+      if (bi >= 0) { tonal.drums[bi] += d2; tonal.bass[bi] += b2; tonal.vocals[bi] += v2; tonal.other[bi] += o2; midB[bi] += mm[k] * mm[k]; sideB[bi] += ss[k] * ss[k]; }
+      melSpec[k] = M.vocals[k] + 0.35 * M.other[k];
+    }
+    energy.drums[t] = eD; energy.bass[t] = eB; energy.vocals[t] = eV; energy.other[t] = eO;
+    kick[t] = ek; snare[t] = es; hat[t] = eh; perc[t] = ep; chank[t] = ec;
+    const mp_ = pitchSalience(melSpec, binHz, nBins, 45, 84, 6); melF0[t] = mp_.midi; melSal[t] = mp_.sal;
+    const bp_ = pitchSalience(M.bass, binHz, nBins, 28, 55, 4); bassF0[t] = bp_.midi; bassSal[t] = bp_.sal;
+    if (onProgress && (t & 127) === 0) onProgress(t / nFrames);
+  }
+  const audio = render ? Object.fromEntries(STEM_NAMES.map(k => { const a = new Float32Array(len); a.set(ext[k].subarray(0, len)); return [k, a]; })) : null;
+  return { energy, kick, snare, hat, perc, chank, melF0, melSal, bassF0, bassSal, audio, tonal, midB, sideB };
+}
+
 /* ======================= STRUCTURE ======================= */
 function diagSmooth(S, n, w) { const out = new Float32Array(n * n);
   for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { let s = 0, c = 0; for (let d = 0; d < w; d++) { if (i + d >= n || j + d >= n) break; s += S[(i + d) * n + j + d]; c++; } out[i * n + j] = s / c; }
@@ -917,7 +967,7 @@ self.onmessage = e => {
   try { const { result, transfer } = analyze(e.data); self.postMessage({ type: 'result', result }, transfer); }
   catch (err) { self.postMessage({ type: 'error', message: (err && err.stack) || String(err) }); }
 };
-function analyze({ left, right, sr, fileName, options = {} }) {
+function analyze({ left, right, sr, fileName, stems = null, options = {} }) {
   const NFFT = 2048, HOP = 512, fps = sr / HOP, n = left.length, duration = n / sr;
   if (duration < 8) throw new Error('Track too short – need at least 8 seconds.');
   const frameTime = f => (f * HOP + NFFT / 2) / sr, r3 = v => +v.toFixed(3);
@@ -941,8 +991,13 @@ function analyze({ left, right, sr, fileName, options = {} }) {
   const nb = beatFrames.length;
 
   progress(0.22, 'Separating stems…');
-  const st = separateStems(left, right, mag, nFrames, nBins, { sr, nfft: NFFT, hop: HOP, render: !!options.renderStems,
-    onProgress: p => progress(0.22 + 0.48 * p, 'Separating stems (HPSS + stereo masks)…') });
+  const st = stems
+    ? stemsFromAudio(left, right, stems, nFrames, nBins, { sr, nfft: NFFT, hop: HOP, render: !!options.renderStems,
+        onProgress: p => progress(0.22 + 0.48 * p, 'Reading the Demucs stems from the pack…') })
+    : separateStems(left, right, mag, nFrames, nBins, { sr, nfft: NFFT, hop: HOP, render: !!options.renderStems,
+        onProgress: p => progress(0.22 + 0.48 * p, 'Separating stems (HPSS + stereo masks)…') });
+  /* with real stems, time each drum hit on the stem that holds it instead of on the full mix */
+  const hitSrc = k => (stems ? (k === 'chank' ? stems.other : stems.drums) : mono);
   const levels = {}; for (const k of STEM_NAMES) levels[k] = toLevel(st.energy[k]);
   const mixLevel = toLevel(Float32Array.from(rms, v => v * v));
 
@@ -950,7 +1005,7 @@ function analyze({ left, right, sr, fileName, options = {} }) {
   const on = {}; for (const d of PERC_DEF) on[d.k] = bandOnsets(st[d.k], fps);
   const DEC_E = 32, rateE = sr / DEC_E, envs = {}, raw = {}, shifts = [];
   for (const d of PERC_DEF) {
-    envs[d.k] = bandEnvelope(mono, sr, d.lo, d.hi, DEC_E);
+    envs[d.k] = bandEnvelope(hitSrc(d.k), sr, d.lo, d.hi, DEC_E);
     raw[d.k] = on[d.k].frames.map(f => { const tc = frameTime(f), t = refineOnset(envs[d.k], tc, rateE); shifts.push(t - tc); return { tc, t }; });
   }
   const shift = clamp(shifts.length ? median(shifts) : 0, -0.03, 0.08);
@@ -1072,7 +1127,7 @@ function analyze({ left, right, sr, fileName, options = {} }) {
     key, beats: beatTimes.map(r3), downbeatPhase: phase, bars: bars.map(b => ({ start: r3(b.start), end: r3(b.end), beat: b.beat })),
     sections, buildups, drops, hooks, drums, bass, melody, chords, feel, patterns, arrangement, sound,
     viz: { mel: { data: mel8, nFrames, nMel: NMEL }, chroma: { data: chroma8, n: nb }, ssm: structure.ssm, curves },
-    stems: st.audio,
+    stems: st.audio, stemSource: stems ? options.stemSource || 'pack' : 'hpss',
   };
   result.dasco = buildDasco(result);
   result.summary = summarize(result);
@@ -1227,7 +1282,7 @@ const Render = (() => {
   $('#file').addEventListener('change', e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) handleFiles(f); });
   ['dragover', 'dragenter'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
   ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
-  drop.addEventListener('drop', e => { const f = [...e.dataTransfer.files].filter(x => /audio|\.(mp3|wav|m4a|aac|flac|ogg)$/i.test(x.type + ' ' + x.name)); if (f.length) handleFiles(f); });
+  drop.addEventListener('drop', e => { const f = [...e.dataTransfer.files].filter(x => /audio|\.(mp3|wav|m4a|aac|flac|ogg|zip)$/i.test(x.type + ' ' + x.name)); if (f.length) handleFiles(f); });
 
   function showProgress(v, label) { $('#progress').hidden = false; $('#progress-fill').style.width = (v * 100).toFixed(1) + '%'; $('#progress-text').textContent = label; }
   function showError(msg) { $('#error').hidden = false; $('#error').textContent = msg; }
@@ -1250,8 +1305,42 @@ const Render = (() => {
       w.postMessage(payload, transfer);
     });
   }
+  /* ---- stem packs: a .zip written by the Python tool (python -m dasco_analyze song.mp3) with the mix and four Demucs stems ---- */
+  const isPack = f => /\.zip$/i.test(f.name);
+  async function unzip(file) {
+    const u8 = new Uint8Array(await file.arrayBuffer()), dv = new DataView(u8.buffer), out = {};
+    let e = u8.length - 22; while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--;
+    if (e < 0) throw new Error('Not a zip file.');
+    let p = dv.getUint32(e + 16, true); const count = dv.getUint16(e + 10, true);
+    for (let i = 0; i < count; i++) {
+      if (dv.getUint32(p, true) !== 0x02014b50) throw new Error('Damaged zip file.');
+      const method = dv.getUint16(p + 10, true), size = dv.getUint32(p + 20, true), nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), lo = dv.getUint32(p + 42, true);
+      const name = new TextDecoder().decode(u8.subarray(p + 46, p + 46 + nl)), at = lo + 30 + dv.getUint16(lo + 26, true) + dv.getUint16(lo + 28, true);
+      const raw = u8.subarray(at, at + size);
+      if (method === 0) out[name] = raw.slice().buffer;
+      else if (method === 8 && window.DecompressionStream) out[name] = await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer();
+      else throw new Error('This zip uses a compression this browser cannot read.');
+      p += 46 + nl + xl + cl;
+    }
+    return out;
+  }
+  async function readPack(file, maxSec) {
+    const z = await unzip(file), info = z['pack.json'] ? JSON.parse(new TextDecoder().decode(z['pack.json'])) : {};
+    const find = k => { const n = Object.keys(z).find(x => new RegExp('(^|/)' + k + '\\.(flac|wav|mp3|ogg|m4a)$', 'i').test(x)); if (!n) throw new Error(`This zip is not a stem pack: ${k} is missing.`); return z[n]; };
+    const buffer = await decode(getCtx(), find('mix')), { left, right } = await resample(buffer, maxSec), stems = {};
+    for (const k of STEMS) { const s = await resample(await decode(getCtx(), find(k)), maxSec), m = new Float32Array(left.length), n = Math.min(m.length, s.left.length);
+      for (let i = 0; i < n; i++) m[i] = 0.5 * (s.left[i] + s.right[i]); stems[k] = m; }
+    return { buffer, left, right, stems, info };
+  }
   async function analyzeFile(file, renderStems, pre, token) {
     showProgress(0, pre + 'Decoding audio…');
+    if (isPack(file)) {
+      const { buffer, left, right, stems, info } = await readPack(file, +$('#opt-max').value);
+      if (token !== S.batch) throw new Error('cancelled');
+      const r = await runWorker({ left, right, sr: SR, fileName: info.file || file.name.replace(/(\.dasco)?\.zip$/i, ''), stems, options: { renderStems, stemSource: info.model || 'pack' } },
+        [left.buffer, right.buffer, ...STEMS.map(k => stems[k].buffer)], pre);
+      return { r, buffer };
+    }
     const buffer = await decode(getCtx(), await file.arrayBuffer());
     if (token !== S.batch) throw new Error('cancelled');
     showProgress(0.01, pre + 'Resampling to 22.05 kHz…');
@@ -1332,7 +1421,7 @@ const Render = (() => {
       ${tile(g.syncopation, 'Syncopation')}${tile(pct(g.repetition), 'Repetition')}${tile(r.sections.length, 'Sections')}
       ${tile(r.hooks.length, 'Hooks')}${tile(r.buildups.length + ' / ' + r.drops.length, 'Builds / drops')}${tile(g.loudnessDb + ' dB', 'Loudness (RMS)')}</div>
       <div class="tags" style="margin-top:8px">${r.drums.tags.map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div>
-      <p class="small dim">*heuristic · alternative keys: ${esc(r.key.alternatives.join(', '))} · stem balance: ${STEMS.map(k => `${k} ${pct(g.stemBalance[k])}`).join(' · ')}</p>`;
+      <p class="small dim">*heuristic · alternative keys: ${esc(r.key.alternatives.join(', '))} · stem balance: ${STEMS.map(k => `${k} ${pct(g.stemBalance[k])}`).join(' · ')} · stems: ${r.stemSource && r.stemSource !== 'hpss' ? 'stem pack (' + esc(r.stemSource) + ')' : 'built-in (HPSS)'}</p>`;
 
     $('#stem-toggles').innerHTML = S.stemBuffers
       ? STEMS.map(k => `<button data-stem="${k}" class="${P.mute[k] ? '' : 'on'}" style="border-color:${Render.STEM_COLORS[k]}">${k}</button>`).join('')
