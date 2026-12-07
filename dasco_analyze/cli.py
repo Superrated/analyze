@@ -1,4 +1,5 @@
-"""Command line:  python -m dasco_analyze song.mp3 [more songs or folders ...]"""
+"""Command line:  python -m dasco_analyze                 opens the window in the browser
+                 python -m dasco_analyze song.mp3 [...]   analyses without the window"""
 import argparse
 import os
 import sys
@@ -19,7 +20,8 @@ def find_songs(paths):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(prog='dasco-analyze', description='Separate songs into stems with Demucs, analyse them and write a Dasco card (.dasco-card.json) and a stem pack (.dasco.zip) per song.')
-    ap.add_argument('songs', nargs='+', help='audio files, or folders of audio files')
+    ap.add_argument('songs', nargs='*', help='audio files, or folders of audio files. With no songs, the window opens in your browser')
+    ap.add_argument('--share', action='store_true', help='window only: also make a public link (for the phone)')
     ap.add_argument('-o', '--out', help='folder for the packs (default: next to each song)')
     ap.add_argument('--model', default='htdemucs', help='htdemucs (default, fast) or htdemucs_ft (cleaner, 4x slower)')
     ap.add_argument('--device', default='auto', help='auto, cpu, cuda or mps')
@@ -30,6 +32,11 @@ def main(argv=None):
     ap.add_argument('--full', action='store_true', help='also write song.analysis.json with every bar')
     ap.add_argument('--max-minutes', type=float, help='only use the first minutes of each song')
     a = ap.parse_args(argv)
+    if not a.songs:
+        from .app import launch
+        print('Opening the Song Analyzer in your browser. Keep this window open while you use it; close it to stop.', flush=True)
+        launch(share=a.share)
+        return
 
     from .pack import make_pack
     songs = find_songs(a.songs)

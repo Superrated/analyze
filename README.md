@@ -10,11 +10,28 @@ There are two parts.
 | `dasco_analyze/` (Python) | Splits a song into drums, bass, vocals and other with **Demucs**, then analyses the clean stems. Writes a Dasco card and a stem pack. | Your computer, or Google Colab |
 | `index.html` (the page) | The original analyzer: all screens, players, the corpus and the Rulebook. Opens plain audio files, and stem packs from the Python part. | Any browser, also on the phone |
 
-## Python: on your computer
+## The easy way: a window in your browser
+
+**On your computer.** Download this repository (green **Code** button, **Download ZIP**, unpack it) and double-click:
+
+- Windows: `start-windows.bat`
+- Mac: `start-mac.command` (the first time: right-click, **Open**)
+- Linux: `start-linux.sh`
+
+The first start installs everything and takes a few minutes. After that a page opens in your browser:
+drop your songs, press **ANALYSE**, read the result, download the cards and stem packs. Songs stay on your computer.
+You need Python 3.9 or newer from https://www.python.org/downloads/ (the start file tells you if it is missing).
+
+**On the phone, through Google Colab.** Open
+https://colab.research.google.com/github/Superrated/analyze/blob/main/notebooks/dasco_analyze.ipynb,
+choose the T4 GPU runtime, press the play button once and tap the link that ends in `gradio.live`. Same window, on Google's computer.
+
+## Python: the command line
 
 ```
 pip install git+https://github.com/Superrated/analyze
-python -m dasco_analyze song.mp3              # or several songs, or a folder
+python -m dasco_analyze                       # opens the window
+python -m dasco_analyze song.mp3              # no window: one or several songs, or a folder
 ```
 
 Next to each song you get:
@@ -28,12 +45,6 @@ Useful options: `-o FOLDER` (where to write), `--stems FOLDER` (full-quality WAV
 
 Speed: about half the length of the song on a 4-core computer without a graphics card, much faster with one.
 The first run downloads the Demucs model (about 80 MB). MP3, WAV, FLAC and OGG open directly; M4A and AAC need `ffmpeg`.
-
-## Python: in Google Colab (from the phone)
-
-Open `notebooks/dasco_analyze.ipynb` in Colab
-(https://colab.research.google.com/github/Superrated/analyze/blob/main/notebooks/dasco_analyze.ipynb),
-choose the T4 GPU runtime and run the three cells: install, upload your songs, download the cards and packs.
 
 ## The page
 

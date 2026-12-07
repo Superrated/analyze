@@ -159,6 +159,19 @@ def demucs_end_to_end():
     check(c['chords'].get('names') == 'Dm Dm Gm A', f"chords {c['chords'].get('names')}")
 
 
+@test
+def window_builds_and_draws_a_card():
+    """The drop-your-songs window can be built, and a card is drawn with its step grids."""
+    try:
+        from dasco_analyze.app import build, card_html
+        build()
+    except ImportError:
+        raise Skip('gradio is not installed')
+    h = card_html(analysed('a')['card'])
+    check(h.count('class="dd-grid"') == 5, 'expected 5 pattern grids (kick, snare, two hats, bass)')
+    check('Am F C G' in h and 'breakdown' in h, 'chords or song blocks missing from the card')
+
+
 # ---------------------------------------------------------------- the analyzer page
 
 def browser():
